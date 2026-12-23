@@ -1,12 +1,13 @@
 -- Streak rules. No drawing here.
---   * Only heals cast in combat count.
+--   * Only heals cast in combat count. Debug mode also counts them out of combat,
+--     as practice: those streaks are never checked against the highest one.
 --   * The first heal starts at 0; each heal that differs from the last adds 1.
 --   * The same heal twice breaks the streak.
 --   * A broken streak, or one still alive when combat ends, is checked against
 --     the highest one.
 local _, ns = ...
 
-local Streak = { count = 0, last = nil, active = false }
+local Streak = { count = 0, last = nil, active = false, practice = false }
 ns.Streak = Streak
 
 local ECHO = 0.5 -- seconds; the shortest global cooldown is longer
@@ -23,7 +24,7 @@ end
 
 local function checkRecord(count)
 	local db = ns.db
-	if count > db.best then
+	if not Streak.practice and count > db.best then
 		local previous = db.best
 		db.best = count
 		db.bestDate = date("%d.%m.%Y")
@@ -31,8 +32,8 @@ local function checkRecord(count)
 	end
 end
 
-function Streak:EnterCombat()
-	self.active, self.count, self.last = true, 0, nil
+function Streak:EnterCombat(practice)
+	self.active, self.count, self.last, self.practice = true, 0, nil, practice or false
 end
 
 function Streak:LeaveCombat()

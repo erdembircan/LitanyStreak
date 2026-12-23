@@ -10,6 +10,7 @@ local isPriest = false
 local enabled = false -- true while Litany of Light is taken; nothing shows otherwise
 local editModeOpen = false
 local editing, testing = false, false
+local debugging = false -- /litany debug: lists casts and counts out of combat too
 
 local function Print(msg)
 	DEFAULT_CHAT_FRAME:AddMessage(PREFIX .. msg)
@@ -222,6 +223,8 @@ local function checkTalent()
 		preload()
 		if InCombatLockdown() then
 			ns.Streak:EnterCombat() -- for example after reloading in a fight
+		elseif debugging then
+			ns.Streak:EnterCombat(true)
 		end
 		if editModeOpen then
 			startEditing()
@@ -240,7 +243,6 @@ end
 
 local events = CreateFrame("Frame")
 local handlers = {}
-local debugCasts = false
 
 function handlers.ADDON_LOADED(name)
 	if name ~= ADDON_NAME then
@@ -306,8 +308,14 @@ end
 
 function handlers.PLAYER_REGEN_ENABLED()
 	ns.Streak:LeaveCombat()
+	if enabled and debugging then
+		ns.Streak:EnterCombat(true)
+	end
 end
-handlers.PLAYER_LOGOUT = handlers.PLAYER_REGEN_ENABLED
+
+function handlers.PLAYER_LOGOUT()
+	ns.Streak:LeaveCombat()
+end
 
 local sentTo -- name of whoever the latest cast was aimed at
 
@@ -317,7 +325,7 @@ end
 
 function handlers.UNIT_SPELLCAST_SUCCEEDED(_, _, spellID)
 	local heal = ns.HealName(spellID, sentTo)
-	if debugCasts then
+	if debugging then
 		if ns.IsHidden(spellID) then
 			Print("The game hid this spell.")
 		else
@@ -369,9 +377,16 @@ SlashCmdList.LITANYSTREAK = function(msg)
 		reset()
 		Print("The counter is back to its first place and size.")
 	elseif msg == "debug" then
-		debugCasts = not debugCasts
-		Print(debugCasts and "Listing every spell you cast. Type /litany debug again to stop." or "Stopped listing spells.")
+		debugging = not debugging
+		if enabled and not InCombatLockdown() then
+			if debugging then
+				ns.Streak:EnterCombat(true)
+			else
+				ns.Streak:LeaveCombat()
+			end
+		end
+		Print(debugging and "Debug on. Every spell you cast is listed, and heals count out of combat without being saved. /litany debug turns it off." or "Debug off.")
 	else
-		Print("/litany shows your highest streak. /litany test plays a sample run. /litany reset puts the counter back to its first place and size. /litany debug lists the spells you cast. Open Edit Mode to move or resize the counter.")
+		Print("/litany shows your highest streak. /litany test plays a sample run. /litany reset puts the counter back to its first place and size. /litany debug lists the spells you cast and counts heals out of combat. Open Edit Mode to move or resize the counter.")
 	end
 end

@@ -141,6 +141,15 @@ check(e.box:IsShown() and not e.window:IsShown(), "getting it back shows the box
 C.callbacks["EditMode.Exit"](); check(not e.box:IsShown() and not e.window:IsShown(), "closing Edit Mode closes both"); EditModeManagerFrame:ClearSelectedSystem(); check(not e.box:IsShown(), "and nothing brings the box back")
 for _, bad in ipairs({ "big", -20, 9000, false }) do ns = fresh({ size = bad }); check(ns.db.size >= 50 and ns.db.size <= 150, "bad saved size is repaired: " .. tostring(bad)) end
 
+-- Debug counts out of combat, but never as a record
+ns = fresh({ best = 2, bestDate = "x" }); local function say(msg) SlashCmdList.LITANYSTREAK(msg) end
+say("debug"); climb(5); check(ns.Streak.count == 5 and ns.counter.frame:IsShown(), "debug counts heals out of combat"); C.cast(FLASH); C.cast(RENEW); C.cast(RENEW)
+check(ns.counter.tier == 5 and ns.counter.count == 7 and ns.db.best == 2, "a broken debug streak is not saved")
+climb(6); C.fight(true); check(ns.Streak.count == 0 and ns.db.best == 2, "a real fight starts fresh"); climb(3); C.fight(false); check(ns.db.best == 3, "and is saved as usual")
+climb(9); say("debug"); check(ns.db.best == 3 and not ns.Streak.active, "turning debug off saves nothing"); climb(9); check(ns.Streak.count == 0, "and stops counting")
+C.fight(true); say("debug"); climb(4); say("debug"); check(ns.Streak.count == 4, "switching debug in a fight leaves the streak alone"); C.fight(false); check(ns.db.best == 4, "and its record")
+C.points = { 0, 0 }; ns = fresh(); say("debug"); climb(4); check(ns.Streak.count == 0 and not ns.counter.frame:IsShown(), "debug counts nothing without the talent"); C.points = { 1, 0 }; C.fire("TRAIT_CONFIG_UPDATED", 101); climb(4); check(ns.Streak.count == 4, "until it is taken")
+
 -- If the game's Edit Mode parts ever change, only the slider is lost
 ns = fresh(); local part = C.templates.EditModeSystemSelectionTemplate; C.templates.EditModeSystemSelectionTemplate = nil
 check(not pcall(C.callbacks["EditMode.Enter"]), "(a missing game part is an error)"); C.templates.EditModeSystemSelectionTemplate = part
