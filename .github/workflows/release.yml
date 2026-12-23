@@ -15,13 +15,28 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           fetch-depth: 0
+      - name: Check that the changelog starts with this version
+        run: |
+          version=${GITHUB_REF_NAME#v}
+          # v1.1.0-beta1 may use the notes of 1.1.0
+          final=$(echo "$version" | sed -E 's/-?(alpha|beta).*//')
+          top=$(sed -n 's/^## //p' CHANGELOG.md | head -n 1)
+          if [ "$top" != "$version" ] && [ "$top" != "$final" ]; then
+            echo "::error::CHANGELOG.md starts with '$top', but the tag is for '$version'"
+            exit 1
+          fi
       - run: |
           sudo apt-get update -qq && sudo apt-get install -y -qq lua5.1
           lua5.1 tests/run.lua
           lua5.1 tests/acceptance/minimap.lua
           lua5.1 tests/acceptance/icon.lua
           lua5.1 tests/acceptance/release.lua
-      - uses: BigWigsMods/packager@01e8631a69c69d7654c788d152630d5fed9e3812 # v2.7.0
+      # Two steps, because the packager skips GitHub when CurseForge fails
+      - name: Publish on GitHub
+        uses: BigWigsMods/packager@01e8631a69c69d7654c788d152630d5fed9e3812 # v2.7.0
         env:
           GITHUB_OAUTH: ${{ secrets.GITHUB_TOKEN }}
+      - name: Publish on CurseForge
+        uses: BigWigsMods/packager@01e8631a69c69d7654c788d152630d5fed9e3812 # v2.7.0
+        env:
           CF_API_TOKEN: ${{ secrets.CF_API_TOKEN }}
