@@ -17,13 +17,19 @@ function ns.NewMinimapIcon(owner)
 
 	local picture = button:CreateTexture(nil, "ARTWORK")
 	picture:SetTexture(C_AddOns.GetAddOnMetadata(addon, "IconTexture")) -- the .toc file says which
-	picture:SetSize(18, 18)
+	picture:SetSize(21, 21) -- just under the ring, so no gap shows and nothing is cut off
 	picture:SetPoint("CENTER")
 
-	-- The ring sits in the upper left of its file, so it hangs from that corner
+	local round = button:CreateMaskTexture()
+	round:SetTexture("Interface\\CharacterFrame\\TempPortraitAlphaMask", "CLAMPTOBLACKADDITIVE", "CLAMPTOBLACKADDITIVE")
+	round:SetAllPoints(picture)
+	picture:AddMaskTexture(round)
+
+	-- The ring sits in the upper left of its file, so it hangs from that corner.
+	-- At 50 its opening is centred on the button.
 	local ring = button:CreateTexture(nil, "OVERLAY")
 	ring:SetTexture("Interface\\Minimap\\MiniMap-TrackingBorder")
-	ring:SetSize(53, 53)
+	ring:SetSize(50, 50)
 	ring:SetPoint("TOPLEFT")
 
 	local function place()
