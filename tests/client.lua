@@ -1,7 +1,7 @@
 -- A small stand-in for the game client: enough to run the addon's real files,
 -- drive its events and clock, and list every picture it puts on screen.
 -- It is strict: calling a method that is not listed here is an error.
-local C = { chat = {}, casts = {}, now = 100, timers = {}, combat = false, class = "PRIEST", known = {}, group = 1, points = { 1, 0 }, treeReady = true, inBook = false }
+local C = { chat = {}, casts = {}, now = 100, timers = {}, combat = false, class = "PRIEST", known = {}, group = 1, points = { 1, 0 }, treeReady = true, inBook = false, toc = {} }
 local H = 1440 / 1.3125 -- UIParent height with a UI scale of 0.7 on a 1440 screen
 local W = H * 16 / 9
 local all = {}
@@ -194,6 +194,15 @@ function C.start(saved)
 	}
 	C_SpellBook = { IsSpellKnown = function(id) return id == 1317006 and C.inBook or false end }
 	C_Timer = { After = function(t, f) C.timers[#C.timers + 1] = { C.now + t, f } end }
+	-- what the .toc file says; C.toc = lines to pretend it has instead
+	C_AddOns = { GetAddOnMetadata = function(addon, field)
+		assert(addon == "LitanyStreak", "Invalid AddOn name")
+		if C.toc[field] then return C.toc[field] end
+		for line in io.lines("LitanyStreak/LitanyStreak.toc") do
+			local key, value = line:match("^## ([^:]+): (.-)%s*$")
+			if key == field then return value end
+		end
+	end }
 	C_Spell = { GetSpellName = function(id) return C.known[id] end }
 	DEFAULT_CHAT_FRAME = { AddMessage = function(_, m) C.chat[#C.chat + 1] = m end }
 	EventRegistry = { RegisterCallback = function(_, e, f, owner) C.callbacks[e] = function() f(owner) end end }
