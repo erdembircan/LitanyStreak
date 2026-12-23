@@ -11,8 +11,8 @@ ns.MIN_SIZE, ns.MAX_SIZE, ns.SIZE_STEP = 50, 150, 5 -- percent
 local NAME = "Litany Streak"
 local WIDTH, HEIGHT = 383, 134
 
--- owner needs: anchor (the frame to move), GetSize(), SetSize(percent) and
--- OnMoved()
+-- owner needs: anchor (the frame to move), GetSize(), SetSize(percent),
+-- OnMoved() and InEditMode(), as the minimap icon opens the box without it
 function ns.NewEditBox(owner)
 	local anchor = owner.anchor
 	local selected, dragging, filling = false, false, false
@@ -111,7 +111,9 @@ function ns.NewEditBox(owner)
 		end
 		local calm = not InCombatLockdown()
 		if calm then
-			EditModeManagerFrame:ClearSelectedSystem() -- one selection at a time, as in the game
+			if owner.InEditMode() then
+				EditModeManagerFrame:ClearSelectedSystem() -- one selection at a time, as in the game
+			end
 			window:SetPropagateKeyboardInput(true)
 		end
 		window:EnableKeyboard(calm)

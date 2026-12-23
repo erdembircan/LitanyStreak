@@ -141,6 +141,19 @@ check(e.box:IsShown() and not e.window:IsShown(), "getting it back shows the box
 C.callbacks["EditMode.Exit"](); check(not e.box:IsShown() and not e.window:IsShown(), "closing Edit Mode closes both"); EditModeManagerFrame:ClearSelectedSystem(); check(not e.box:IsShown(), "and nothing brings the box back")
 for _, bad in ipairs({ "big", -20, 9000, false }) do ns = fresh({ size = bad }); check(ns.db.size >= 50 and ns.db.size <= 150, "bad saved size is repaired: " .. tostring(bad)) end
 
+-- The minimap icon where the acceptance tests do not look
+ns = fresh(); local icon = LitanyStreakMinimapButton
+local function rightClick() icon.scripts.OnClick(icon, "RightButton") end
+C.fight(true); C.cast(FLASH); C.cast(RENEW); rightClick(); check(not ns.editBox and ns.counter.count == 1 and #C.chat == 1 and C.chat[1]:find("locked"), "a right-click in a fight only says it stays locked"); C.fight(false)
+EditModeManagerFrame.selected = "a game frame"; rightClick(); local box = ns.editBox; box.box.scripts.OnMouseDown()
+check(box.window:IsShown() and EditModeManagerFrame.selected == "a game frame", "outside Edit Mode the game's selection is left alone")
+box.box.scripts.OnDragStart(); ns.counter.frame.parent.points = { { "CENTER", UIParent, "CENTER", -300, 200 } }; C.fight(true)
+check(not box.box:IsShown() and not box.window:IsShown() and math.abs(ns.db.x + 300) < 0.01, "a fight in the middle of a drag locks and saves the place"); C.fight(false)
+rightClick(); C.callbacks["EditMode.Enter"](); check(box.box:IsShown() and box.box.look == "highlighted", "Edit Mode takes over an unlocked counter")
+rightClick(); check(box.box:IsShown(), "a right-click in Edit Mode changes nothing"); C.callbacks["EditMode.Exit"](); check(not box.box:IsShown(), "and closing Edit Mode locks it")
+rightClick(); C.points = { 0, 0 }; C.fire("TRAIT_CONFIG_UPDATED", 101); check(not box.box:IsShown() and not ns.counter.frame:IsShown(), "losing the talent locks an unlocked counter"); C.points = { 1, 0 }
+ns = fresh({ iconAngle = "junk" }); check(ns.db.iconAngle == ns.ICON_ANGLE, "a bad saved icon place is repaired")
+
 -- Debug counts out of combat, but never as a record
 ns = fresh({ best = 2, bestDate = "x" }); local function say(msg) SlashCmdList.LITANYSTREAK(msg) end
 say("debug"); climb(5); check(ns.Streak.count == 5 and ns.counter.frame:IsShown(), "debug counts heals out of combat"); C.cast(FLASH); C.cast(RENEW); C.cast(RENEW)

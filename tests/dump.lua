@@ -2,6 +2,7 @@
 local C = dofile("tests/client.lua")
 local n, lost, t, screen = tonumber(arg[1]), arg[2] == "1", tonumber(arg[3]), arg[4]
 local ns = C.start({ best = screen == "record" and n or 0, bestDate = "23.12.2026" })
+Minimap:Hide() -- its icon uses the game's own art, which cannot be drawn here
 if screen == "record" or screen == "empty" then ns.ShowRecord(); C.now = C.now + t; if n > 0 and screen == "record" then ns.recordFrame.counter:Draw(C.now) end
 elseif screen == "hit" then
 	C.fight(true)
