@@ -1,0 +1,11 @@
+# BigWigs packager: https://github.com/BigWigsMods/packager
+package-as: LitanyStreak
+
+# The game loads the inner folder, so its contents become the root of the zip.
+move-folders:
+  LitanyStreak/LitanyStreak: LitanyStreak
+
+ignore:
+  - README.md
+  - tests
+  - tools

@@ -1,0 +1,48 @@
+# Litany Streak
+
+A comic-book combo counter for Holy Priests in World of Warcraft Forever, built around the Litany of Light talent.
+
+- Each heal that differs from your last one adds 1 to the streak. The same heal twice breaks it. Ranks of one spell count as the same heal.
+- It is off, and shows nothing, unless Litany of Light is taken in your active talents.
+- It only works in combat. Each fight starts a new streak.
+- When a streak breaks, or combat ends, it is checked against your highest one. A new record is announced in your chat window, visible only to you. Records are kept per character.
+- The counter fades after 5 seconds without a heal and returns on the next one.
+
+## Moving it
+
+Open the game's Edit Mode and drag the counter. It is locked whenever Edit Mode is closed.
+
+## Commands
+
+| Command | What it does |
+|---|---|
+| `/litany` | Shows your highest streak (also in the addon menu by the minimap) |
+| `/litany test` | Plays a sample run out of combat; type it again to stop |
+| `/litany reset` | Moves the counter back to its first place |
+| `/litany debug` | Lists every spell you cast and whether it counts |
+
+The heals that count are listed in `LitanyStreak/Spells.lua`.
+
+## Installing
+
+Copy the inner `LitanyStreak` folder into `World of Warcraft/_forever_/Interface/AddOns`.
+
+## Development
+
+Link the inner folder into the game instead of copying it, then `/reload` after each change:
+
+```sh
+ln -s "$PWD/LitanyStreak" "/Applications/World of Warcraft/_forever_/Interface/AddOns/LitanyStreak"
+```
+
+- `luacheck .` lints the code (`brew install luacheck`). Game functions the addon uses are listed in `.luacheckrc`; add new ones there.
+- `luajit tests/run.lua` runs the tests against a stand-in for the game client.
+- `tools/export-art.mjs` rebuilds the textures and `Art.lua` from `tools/design.html`. It needs Playwright and ImageMagick.
+
+GitHub runs the lint, the tests, the license check and a trial package on every push to `main` and every pull request.
+
+## Releasing
+
+The version comes from the Git tag, so a linked copy shows `@project-version@` in the game. Pushing a tag such as `v0.1.0` builds the zip and attaches it to a GitHub release. Nothing is sent to CurseForge or Wago.
+
+The Bangers font is included under the SIL Open Font License; see `LitanyStreak/Fonts/OFL.txt`.

@@ -1,0 +1,16 @@
+## Interface: 16001
+## Title: Litany Streak
+## Notes: Comic-book combo counter for Holy Priests. Mix your heals to build a streak and beat your highest one.
+## Author: Erdem Bircan
+## Version: @project-version@
+## SavedVariablesPerCharacter: LitanyStreakDB
+## IconTexture: Interface\Icons\Spell_Holy_FlashHeal
+## AddonCompartmentFunc: LitanyStreak_OnCompartmentClick
+
+Spells.lua
+Talent.lua
+Art.lua
+Streak.lua
+Counter.lua
+Record.lua
+Core.lua

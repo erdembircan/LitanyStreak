@@ -1,0 +1,382 @@
+-- Ties the streak to the game: events, position, Edit Mode, chat and commands.
+local ADDON_NAME, ns = ...
+
+local PREFIX = "|cffffe838Litany Streak|r: "
+local IDLE = 5 -- seconds without a heal before the counter fades
+local HOME_X, HOME_Y = 546, -446 -- default place, in design units from the screen's centre
+
+local anchor, counter, overlay
+local enabled = false -- true while Litany of Light is taken; nothing shows otherwise
+local editModeOpen = false
+local editing, testing = false, false
+
+local function Print(msg)
+	DEFAULT_CHAT_FRAME:AddMessage(PREFIX .. msg)
+end
+
+-- The design was drawn on a screen 1440 units tall. Scaling by height keeps the
+-- counter the same share of the screen at any resolution or UI scale.
+function ns.ScreenScale()
+	return UIParent:GetHeight() / 1440
+end
+
+-- ---------------------------------------------------------------------------
+-- Position
+-- ---------------------------------------------------------------------------
+
+local function place()
+	anchor:SetScale(ns.ScreenScale())
+	anchor:ClearAllPoints()
+	anchor:SetPoint("CENTER", UIParent, "CENTER", ns.db.x, ns.db.y)
+end
+
+local function savePosition()
+	local scale = ns.ScreenScale()
+	local x, y = anchor:GetCenter()
+	local px, py = UIParent:GetCenter()
+	ns.db.x, ns.db.y = x - px / scale, y - py / scale
+	place()
+end
+
+-- ---------------------------------------------------------------------------
+-- Streak events
+-- ---------------------------------------------------------------------------
+
+local function busy()
+	return editing or testing
+end
+
+local function display(count, lost)
+	counter:Show(count, lost)
+	counter:FadeAt(GetTime() + IDLE)
+end
+
+function ns.OnStreak(count)
+	if not busy() then
+		display(count)
+	end
+end
+
+function ns.OnBreak(lost)
+	if not busy() then
+		display(lost, true)
+	end
+end
+
+function ns.OnCombatEnd()
+	if not busy() then
+		counter:FadeAt(GetTime())
+	end
+end
+
+function ns.OnNewRecord(count, previous)
+	local heals = count == 1 and " heal" or " heals"
+	Print(("New highest streak: |cffffffff%d%s|r!%s"):format(count, heals, previous > 0 and (" Your old one was %d."):format(previous) or ""))
+	ns.RefreshRecord()
+end
+
+-- ---------------------------------------------------------------------------
+-- Sample run, used by Edit Mode and /litany test
+-- ---------------------------------------------------------------------------
+
+local run = 0 -- raising this stops the run in progress
+
+local function sampleRun(onDone)
+	run = run + 1
+	local mine, count = run, 0
+	local function step()
+		if mine ~= run then
+			return
+		end
+		if count <= 17 then
+			counter:Show(count)
+			count = count + 1
+			C_Timer.After(0.8, step)
+		else
+			counter:Show(17, true)
+			C_Timer.After(3, function()
+				if mine == run then
+					onDone()
+				end
+			end)
+		end
+	end
+	step()
+end
+
+local function stopRun()
+	run = run + 1
+	testing = false
+	counter:Hide()
+end
+
+local function test()
+	if editing then
+		return
+	end
+	if testing then
+		stopRun()
+		return
+	end
+	if InCombatLockdown() then
+		Print("The test run only works out of combat.")
+		return
+	end
+	testing = true
+	sampleRun(function()
+		testing = false
+		counter:FadeAt(GetTime())
+	end)
+end
+
+-- ---------------------------------------------------------------------------
+-- Edit Mode: unlocked while it is open, locked otherwise
+-- ---------------------------------------------------------------------------
+
+local function buildOverlay()
+	overlay = CreateFrame("Frame", nil, anchor)
+	overlay:SetAllPoints()
+	overlay:SetFrameStrata("HIGH")
+	overlay:EnableMouse(true)
+	overlay:RegisterForDrag("LeftButton")
+	overlay:SetScript("OnDragStart", function()
+		anchor:StartMoving()
+	end)
+	overlay:SetScript("OnDragStop", function()
+		anchor:StopMovingOrSizing()
+		savePosition()
+	end)
+	local fill = overlay:CreateTexture(nil, "BACKGROUND")
+	fill:SetAllPoints()
+	fill:SetColorTexture(0.2, 0.6, 1, 0.16)
+	for _, side in ipairs({ { "TOPLEFT", "TOPRIGHT" }, { "BOTTOMLEFT", "BOTTOMRIGHT" }, { "TOPLEFT", "BOTTOMLEFT", true }, { "TOPRIGHT", "BOTTOMRIGHT", true } }) do
+		local line = overlay:CreateTexture(nil, "BORDER")
+		line:SetColorTexture(0.35, 0.75, 1, 0.9)
+		line:SetPoint(side[1])
+		line:SetPoint(side[2])
+		if side[3] then
+			line:SetWidth(3)
+		else
+			line:SetHeight(3)
+		end
+	end
+	local label = overlay:CreateFontString(nil, "OVERLAY", "GameFontHighlightLarge")
+	label:SetPoint("BOTTOM", overlay, "TOP", 0, 6)
+	label:SetText("Litany Streak")
+	overlay:Hide()
+end
+
+local function startEditing()
+	stopRun()
+	editing = true
+	overlay:Show()
+	local function again()
+		sampleRun(again)
+	end
+	again()
+end
+
+local function stopEditing()
+	if not editing then
+		return
+	end
+	anchor:StopMovingOrSizing()
+	savePosition()
+	editing = false
+	overlay:Hide()
+	stopRun()
+end
+
+local function enterEditMode()
+	editModeOpen = true
+	if enabled then
+		startEditing()
+	end
+end
+
+local function exitEditMode()
+	editModeOpen = false
+	stopEditing()
+end
+
+-- ---------------------------------------------------------------------------
+-- On with the talent, off without it
+-- ---------------------------------------------------------------------------
+
+-- Load the pictures ahead, so the first hit of a tier is not late
+local function preload()
+	if ns.preload then
+		return
+	end
+	ns.preload = {}
+	for i, sheet in ipairs(ns.sheets) do
+		local tex = anchor:CreateTexture()
+		tex:SetTexture("Interface\\AddOns\\LitanyStreak\\Art\\" .. sheet .. ".tga")
+		tex:SetPoint("CENTER")
+		tex:SetSize(1, 1)
+		tex:SetAlpha(0)
+		ns.preload[i] = tex
+	end
+end
+
+local function checkTalent()
+	local has = ns.HasTalent()
+	if has == nil or has == enabled then
+		return -- no answer yet, or no change
+	end
+	enabled = has
+	if enabled then
+		preload()
+		if InCombatLockdown() then
+			ns.Streak:EnterCombat() -- for example after reloading in a fight
+		end
+		if editModeOpen then
+			startEditing()
+		end
+	else
+		ns.Streak:LeaveCombat()
+		stopEditing()
+		stopRun()
+		ns.HideRecord()
+	end
+end
+
+-- ---------------------------------------------------------------------------
+-- Start-up and events
+-- ---------------------------------------------------------------------------
+
+local events = CreateFrame("Frame")
+local handlers = {}
+local debugCasts = false
+
+function handlers.ADDON_LOADED(name)
+	if name ~= ADDON_NAME then
+		return
+	end
+	events:UnregisterEvent("ADDON_LOADED")
+	LitanyStreakDB = type(LitanyStreakDB) == "table" and LitanyStreakDB or {}
+	local db = LitanyStreakDB
+	db.best = tonumber(db.best) or 0
+	db.x, db.y = tonumber(db.x) or HOME_X, tonumber(db.y) or HOME_Y
+	ns.db = db
+
+	anchor = CreateFrame("Frame", nil, UIParent)
+	anchor:SetSize(ns.COUNTER_WIDTH, ns.COUNTER_HEIGHT)
+	anchor:SetFrameStrata("MEDIUM")
+	anchor:SetMovable(true)
+	anchor:SetClampedToScreen(true)
+	counter = ns.NewCounter(anchor)
+	counter.frame:SetAllPoints()
+	ns.counter = counter
+	place()
+end
+
+function handlers.PLAYER_LOGIN()
+	place()
+	events:RegisterEvent("UI_SCALE_CHANGED")
+	events:RegisterEvent("DISPLAY_SIZE_CHANGED")
+	if select(2, UnitClass("player")) ~= "PRIEST" then
+		return
+	end
+
+	buildOverlay()
+	EventRegistry:RegisterCallback("EditMode.Enter", enterEditMode, ns)
+	EventRegistry:RegisterCallback("EditMode.Exit", exitEditMode, ns)
+
+	events:RegisterEvent("PLAYER_REGEN_DISABLED")
+	events:RegisterEvent("PLAYER_REGEN_ENABLED")
+	events:RegisterEvent("PLAYER_LOGOUT")
+	events:RegisterUnitEvent("UNIT_SPELLCAST_SENT", "player")
+	events:RegisterUnitEvent("UNIT_SPELLCAST_SUCCEEDED", "player")
+	for _, event in ipairs({ "TRAIT_CONFIG_UPDATED", "ACTIVE_TALENT_GROUP_CHANGED", "SPELLS_CHANGED" }) do
+		events:RegisterEvent(event)
+		handlers[event] = checkTalent
+	end
+	checkTalent()
+	C_Timer.After(3, checkTalent) -- the talent tree can be late after logging in
+end
+
+function handlers.UI_SCALE_CHANGED()
+	place()
+end
+handlers.DISPLAY_SIZE_CHANGED = handlers.UI_SCALE_CHANGED
+
+function handlers.PLAYER_REGEN_DISABLED()
+	checkTalent()
+	if not enabled then
+		return
+	end
+	if testing then
+		stopRun()
+	end
+	ns.Streak:EnterCombat()
+end
+
+function handlers.PLAYER_REGEN_ENABLED()
+	ns.Streak:LeaveCombat()
+end
+handlers.PLAYER_LOGOUT = handlers.PLAYER_REGEN_ENABLED
+
+local sentTo -- name of whoever the latest cast was aimed at
+
+function handlers.UNIT_SPELLCAST_SENT(_, target)
+	sentTo = target
+end
+
+function handlers.UNIT_SPELLCAST_SUCCEEDED(_, _, spellID)
+	local heal = ns.HealName(spellID, sentTo)
+	if debugCasts then
+		if ns.IsHidden(spellID) then
+			Print("The game hid this spell.")
+		else
+			Print(("%s (%s): %s"):format(tostring(C_Spell.GetSpellName(spellID)), tostring(spellID), heal and "counts as a heal" or "ignored"))
+		end
+	end
+	if heal then
+		ns.Streak:Heal(heal)
+	end
+end
+
+events:SetScript("OnEvent", function(_, event, ...)
+	handlers[event](...)
+end)
+events:RegisterEvent("ADDON_LOADED")
+events:RegisterEvent("PLAYER_LOGIN")
+
+-- ---------------------------------------------------------------------------
+-- Commands
+-- ---------------------------------------------------------------------------
+
+local function ready()
+	if not enabled then
+		Print("Off, because the Litany of Light talent is not taken.")
+	end
+	return enabled
+end
+
+function LitanyStreak_OnCompartmentClick()
+	if ready() then
+		ns.ToggleRecord()
+	end
+end
+
+SLASH_LITANYSTREAK1 = "/litany"
+SlashCmdList.LITANYSTREAK = function(msg)
+	msg = strtrim(msg or ""):lower()
+	if msg == "" then
+		LitanyStreak_OnCompartmentClick()
+	elseif msg == "test" then
+		if ready() then
+			test()
+		end
+	elseif msg == "reset" then
+		ns.db.x, ns.db.y = HOME_X, HOME_Y
+		place()
+		Print("The counter is back in its first place.")
+	elseif msg == "debug" then
+		debugCasts = not debugCasts
+		Print(debugCasts and "Listing every spell you cast. Type /litany debug again to stop." or "Stopped listing spells.")
+	else
+		Print("/litany shows your highest streak. /litany test plays a sample run. /litany reset moves the counter back. /litany debug lists the spells you cast. Open Edit Mode to move the counter.")
+	end
+end

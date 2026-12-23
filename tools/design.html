@@ -1,0 +1,174 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Comic shout counter</title>
+<meta name="claude:search" content="Comic shout, a comic-book style combo counter for a World of Warcraft Forever Holy Priest addon. Five tiers from Go! to Litany!! each have their own background, colors and animation, building from quiet to full hype, plus a dropped state. Plays a sample fight on a real game screenshot; heal buttons let you play it yourself.">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Alegreya+Sans:wght@500;700;800&family=Bangers&display=swap">
+<style>
+:root{color-scheme:dark;--bg:#23131d;--deep:#170b13;--ink:#fbeee6;--soft:#d9bfc4;--gold:#ffd23f}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:500 17px/1.5 'Alegreya Sans',system-ui,sans-serif;overflow-x:clip;padding-bottom:96px}
+main{max-width:1280px;margin:auto;padding:20px}
+.head{display:flex;flex-wrap:wrap;gap:10px 20px;align-items:center;justify-content:space-between;margin-bottom:14px}
+h1{margin:0;font:400 44px/1 Bangers,Impact,sans-serif;letter-spacing:1px}
+.stage{position:relative;overflow:hidden;width:100%;background:var(--deep)}
+.world{position:absolute;left:0;top:0;transform-origin:0 0;background:url(shot.jpg) no-repeat}
+.hud{position:absolute;width:420px;height:260px;pointer-events:none;transition:opacity .08s linear}
+.hud.gone{opacity:0;transition:opacity 1s linear}
+.hud svg{position:absolute;inset:0;overflow:visible}
+button{font:700 17px/1 'Alegreya Sans',system-ui,sans-serif;min-height:44px;padding:0 16px;border-radius:4px;border:1px solid #7d5a69;background:#38202d;color:var(--ink);cursor:pointer}
+button:hover{background:#4c2d3d}
+button:focus-visible{outline:3px solid #fff;outline-offset:2px}
+.go,button[aria-pressed=true]{background:var(--gold);border-color:var(--gold);color:#23131d}
+.go:hover{background:#ffe27a}
+#tiers{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:28px 20px;margin-top:32px}
+#tiers article{display:flex;flex-direction:column}
+h2{margin:12px 0 0;font:400 30px/1.05 Bangers,Impact,sans-serif;letter-spacing:.6px}
+h2 span{font:700 17px/1 'Alegreya Sans',system-ui,sans-serif;letter-spacing:0;color:var(--soft);padding-left:8px}
+article p{margin:4px 0 0;color:var(--soft)}
+article.now .stage{outline:4px solid var(--gold)}
+#bar{position:fixed;inset:auto 0 0;background:var(--deep);border-top:1px solid #4a2c3b;padding:10px 20px;z-index:5}
+#bar div{max-width:1240px;margin:auto;display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+#say{color:var(--soft);padding-left:8px}
+@media(max-width:900px){#tiers{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:600px){#tiers{grid-template-columns:minmax(0,1fr)}#bar{padding:8px 12px}#bar button{padding:0 10px;font-size:15px}#say{display:none}main{padding:16px}}
+/* loops that run while a tier is showing; one-off hits are played from the script */
+.off *{animation-play-state:paused!important}
+.c{transform-box:view-box;transform-origin:210px 140px}
+.b{transform-box:fill-box;transform-origin:50% 50%}
+@keyframes spin{to{transform:rotate(360deg)}}
+@keyframes sway{0%,to{transform:rotate(-3deg)}50%{transform:rotate(3deg)}}
+@keyframes throb{0%,to{transform:scale(1)}50%{transform:scale(1.05)}}
+@keyframes breathe{0%,to{transform:scale(1)}50%{transform:scale(1.03)}}
+@keyframes zap{0%,38%,62%,to{opacity:0}40%,48%,54%,60%{opacity:1}51%{opacity:.1}}
+@keyframes glow{0%,to{opacity:0}50%{opacity:1}}
+@keyframes hop{0%,55%,to{transform:none}25%{transform:translateY(-13px) rotate(-5deg)}}
+@keyframes fly{0%{transform:translate(0,0) scale(.3);opacity:0}15%{opacity:1}100%{transform:translate(var(--x),var(--y)) scale(1.2) rotate(200deg);opacity:0}}
+@media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}.fly{opacity:0}}
+</style>
+</head>
+<body>
+<main>
+<div class="head"><h1>Comic shout</h1><div role="group" aria-label="View"><button id="near" aria-pressed="true">Close up</button> <button id="far" aria-pressed="false">Full screen</button></div></div>
+<div class="stage" id="main"></div>
+<div id="tiers"></div>
+</main>
+<div id="bar"><div><button class="go" id="play">Pause</button><button data-h="0">Flash Heal</button><button data-h="1">Greater Heal</button><button data-h="2">Renew</button><button id="top">Skip to Litany!!</button><span id="say" role="status"></span></div></div>
+<script>
+{
+const K='#120a0e', AT=[0,3,6,10,15], SPELL=['Flash Heal','Greater Heal','Renew'], POS={x:1616,y:1036};
+const $=(q,r=document)=>r.querySelector(q), calm=matchMedia('(prefers-reduced-motion:reduce)');
+const tier=n=>AT.findLastIndex(a=>n>=a);
+const layer=(inner,x,y,attr,ls)=>ls.map(l=>`<text x="${x+(l.dx||0)}" y="${y+(l.dy||0)}" ${attr} fill="${l.f}" ${l.s?`stroke="${l.s}" stroke-width="${l.w}" stroke-linejoin="round"`:''}>${inner}</text>`).join('');
+const deep=(n,f,w)=>Array.from({length:n},(_,i)=>({dx:n-i,dy:n-i,f,s:f,w}));
+const star=(cx,cy,n,r1,r2,sq,seed)=>{let p='';for(let i=0;i<n*2;i++){const a=i*Math.PI/n-Math.PI/2,r=(i%2?r2:r1)*(1+.17*Math.sin(i*seed*2.7));p+=`${(cx+r*Math.cos(a)).toFixed(1)},${(cy+r*sq*Math.sin(a)).toFixed(1)} `}return p};
+const poly=(p,f,x='')=>`<polygon points="${p}" fill="${f}" ${x}/>`;
+const dots=(id,c,r,o)=>`<pattern id="${id}" width="10" height="10" patternUnits="userSpaceOnUse" patternTransform="rotate(30)"><circle cx="5" cy="5" r="${r}" fill="${c}" opacity="${o}"/></pattern>`;
+const five=(cx,cy,r)=>star(cx,cy,5,r,r*.45,1,0);
+
+// Each tier: words, colours, type size, and its own background
+const T=[
+{word:'Go!',name:'Go!',range:'0 to 2',about:'Quiet. A plain brush stroke, cool grey, and a small nudge on each heal.',
+ num:['#ffffff','#dfe6ee','#a9b6c6'],edge:'#46566b',wc:'#dfe8f2',size:84,ws:34,wx:138,wy:98,tilt:-4,
+ bg:()=>`<path d="M96 172L112 118Q200 108 318 112L304 170Q200 176 96 172z" fill="${K}"/><path d="M104 166L118 124Q200 115 309 118L297 164Q200 170 104 166z" fill="#4d6078"/><path d="M112 160Q200 163 294 158M124 131Q200 122 300 125" stroke="#7d93ad" stroke-width="3" fill="none"/>`},
+{word:'Yes!',name:'Yes!',range:'3 to 5',about:'Warming up. A blue dotted disc pops in and breathes slowly.',
+ num:['#fffbd0','#ffe23c','#f5a800'],edge:'#8a4b00',wc:'#8ff3ff',size:102,ws:46,wx:106,wy:88,tilt:-6,
+ bg:u=>`<defs>${dots(u+'d','#0c2f7e',3,.75)}</defs><g class="c" style="animation:breathe 2.4s ease-in-out infinite"><ellipse cx="210" cy="140" rx="138" ry="84" fill="${K}"/><ellipse cx="210" cy="140" rx="130" ry="76" fill="#2f7df0"/><ellipse cx="210" cy="140" rx="130" ry="76" fill="url(#${u}d)"/><ellipse cx="204" cy="131" rx="104" ry="56" fill="#58a4ff"/></g>`},
+{word:'Mighty!',name:'Mighty!',range:'6 to 9',about:'Rolling. A green burst slams in and sways, and the number lands harder.',
+ num:['#fff36b','#ff9d14','#e4430f'],edge:'#7a1d05',wc:'#d8ff5a',size:118,ws:56,wx:78,wy:78,tilt:-8,
+ bg:u=>`<defs>${dots(u+'d','#003f3a',3,.55)}</defs><g class="c" style="animation:sway 1.8s ease-in-out infinite">${poly(star(210,140,12,172,108,.68,1.3),K)}${poly(star(210,140,12,160,99,.68,1.3),'#0fae8c')}${poly(star(210,140,12,160,99,.68,1.3),`url(#${u}d)`)}${poly(star(210,140,12,118,78,.68,1.3),'#3fd6a4')}</g>`},
+{word:'Heavenly!',name:'Heavenly!',range:'10 to 14',about:'Hyped. Two bursts, spinning rays and flying stars. Every heal shakes it.',
+ num:['#ffffff','#ffe838','#ff7a00'],edge:'#8f0f3c',wc:'#ffe838',size:130,ws:58,wx:50,wy:72,tilt:-9,
+ bg:u=>`<defs>${dots(u+'d','#6d0046',3.2,.5)}<clipPath id="${u}c">${poly(star(210,140,14,178,118,.7,1.3),K)}</clipPath></defs>
+  ${poly(star(210,140,14,198,132,.7,1.3),K)}${poly(star(210,140,14,189,125,.7,1.3),'#ff8a1f')}
+  <g clip-path="url(#${u}c)"><rect width="420" height="280" fill="#ec1c7d"/><g class="c" style="animation:spin 9s linear infinite">${wheel(16,230,'#ff5aa8')}</g><rect width="420" height="280" fill="url(#${u}d)"/></g>
+  ${stars(7,'#ffe838',165,1.5)}`},
+{word:'Litany!!',name:'Litany!!',range:'15 and up',about:'Full hype. Gold and red rays, lightning, a storm of stars, jumping letters, and it never stops moving.',
+ num:['#ffffff','#fff27a','#ffb300'],edge:'#a80000',wc:'#ffffff',size:142,ws:70,wx:44,wy:70,tilt:-10,
+ bg:u=>`<defs>${dots(u+'d','#9b0000',3.4,.4)}<clipPath id="${u}c">${poly(star(210,140,17,190,128,.72,1.3),K)}</clipPath></defs>
+  <g class="c" style="animation:throb .5s ease-in-out infinite">${poly(star(210,140,17,212,142,.72,1.3),K)}${poly(star(210,140,17,204,136,.72,1.3),'#ffffff')}
+  <g class="c" style="animation:glow .7s linear infinite">${poly(star(210,140,17,204,136,.72,1.3),'#38e8ff')}</g>
+  <g clip-path="url(#${u}c)"><rect width="420" height="280" fill="#ff2412"/><g class="c" style="animation:spin 3.2s linear infinite">${wheel(18,240,'#ffd21a')}</g><rect width="420" height="280" fill="url(#${u}d)"/></g></g>
+  ${bolt(18,66,1,0)}${bolt(402,58,-1,.35)}${bolt(372,214,-1,.7)}${stars(14,'#fff7b0',215,.9)}`}
+];
+const LOST={word:'Oh no!',name:'Oh no!',range:'dropped',about:'The same heal twice. Color drains, the burst sags, and the lost chain cracks in half.',
+ num:['#e3e6ec','#9aa0ad','#5d6270'],edge:'#2b2e37',wc:'#ff6a5a',size:118,ws:56,wx:86,wy:76,tilt:6,
+ bg:u=>`<defs>${dots(u+'d','#000',3,.3)}</defs>${poly('70,150 104,118 88,92 142,104 168,76 196,106 246,82 262,108 322,92 312,126 350,152 316,166 340,204 286,192 262,226 224,194 176,230 158,196 96,208 112,172',K)}${poly('84,151 114,122 104,103 146,112 170,88 196,115 243,93 258,117 309,103 301,129 334,152 304,162 322,193 281,183 259,213 223,185 180,217 162,187 109,198 122,169','#5a606e')}${poly('84,151 114,122 104,103 146,112 170,88 196,115 243,93 258,117 309,103 301,129 334,152 304,162 322,193 281,183 259,213 223,185 180,217 162,187 109,198 122,169',`url(#${u}d)`)}`};
+function wheel(n,r,c){let v='';for(let i=0;i<n;i++){const a=i*2*Math.PI/n,b=a+Math.PI/n;v+=`<path d="M210 140L${210+r*Math.cos(a)} ${140+r*Math.sin(a)}L${210+r*Math.cos(b)} ${140+r*Math.sin(b)}z" fill="${c}"/>`}return v}
+function stars(n,c,d,s){let v='';for(let i=0;i<n;i++){const a=i*2.4+.5,k=.8+(i*37%10)/25;v+=`<g class="b fly" style="--x:${(d*k*Math.cos(a)).toFixed(0)}px;--y:${(d*.58*k*Math.sin(a)).toFixed(0)}px;animation:fly ${s}s ${(-i*s/n).toFixed(2)}s linear infinite">${poly(five(210,140,13),c,`stroke="${K}" stroke-width="3" stroke-linejoin="round"`)}</g>`}return v}
+function bolt(x,y,f,d){return `<g transform="translate(${x} ${y}) scale(${f} 1)"><path d="M0 -34L30 -6L14 -2L40 34L-2 8L14 2z" fill="#fffde0" stroke="${K}" stroke-width="5" stroke-linejoin="round" style="animation:zap 1.05s ${-d}s linear infinite"/></g>`}
+
+window.X={T,LOST,layer,deep,star,poly,five,wheel,dots,K};let uid=0;
+class Counter{
+  constructor(el){this.u='u'+(++uid);this.el=el;el.classList.add('hud');el.innerHTML='<svg viewBox="0 0 420 260"><g class="all c"><g class="bg c"></g><g class="fx"></g><g class="n c"></g><g class="w b"></g></g></svg>';
+    for(const k of ['all','bg','fx','n','w'])this[k]=$('.'+k,el);this.t=null}
+  go(e,frames,ms,easing='ease-out',delay=0){if(!calm.matches)e.animate(frames,{duration:ms,easing,delay,fill:'backwards'})}
+  show(n,lost=false){
+    const t=lost?5:tier(n),o=lost?LOST:T[t],fresh=t!==this.t,u=this.u;this.t=t;this.el.classList.remove('gone');
+    if(fresh){this.bg.innerHTML=o.bg(u);
+      const w=t==4?[...o.word].map((q,i)=>`<g class="b" style="animation:hop .8s ${(i*.07).toFixed(2)}s ease-in-out infinite">${this.word(q,o,o.wx+[0,31,50,82,117,154,188,210][i],t)}</g>`).join(''):this.word(o.word,o,o.wx,t);
+      this.w.innerHTML=`<g transform="rotate(${t==5?4:-11} ${o.wx+60} ${o.wy})">${w}</g>`}
+    const big=String(n).length>2,size=big?o.size*.8:o.size,lab=lost?'LOST':n==1?'HEAL':'HEALS';
+    const num=layer(`<tspan font-size="${size}">${n}</tspan><tspan font-size="${size*.33}" dx="5">${lab}${t>1&&!lost?'!':''}${t==4?'!':''}</tspan>`,212,140+size*.4,'font-family="Bangers" text-anchor="middle"',
+      [...deep(3+Math.min(t,4),K,12),{f:K,s:K,w:13},...(t>0?[{f:'#fff',s:'#fff',w:6}]:[]),{f:`url(#${u}n)`,s:o.edge,w:1.5}]);
+    const defs=`<defs><linearGradient id="${u}n" x1="0" y1="0" x2="0" y2="1"><stop offset=".1" stop-color="${o.num[0]}"/><stop offset=".5" stop-color="${o.num[1]}"/><stop offset=".95" stop-color="${o.num[2]}"/></linearGradient>${lost?`<clipPath id="${u}a"><path d="M0 0H420V118L250 150L200 128L0 166z"/></clipPath><clipPath id="${u}b"><path d="M420 118L250 150L200 128L0 166V280H420z"/></clipPath>`:''}</defs>`;
+    this.n.innerHTML=defs+`<g transform="rotate(${o.tilt} 210 140)">${lost?`<g class="h1 b"><g transform="translate(-3 -3)"><g clip-path="url(#${u}a)">${num}</g></g></g><g class="h2 b"><g transform="translate(4 4)"><g clip-path="url(#${u}b)">${num}</g></g></g>`:num}</g>`;
+    this.fx.innerHTML='';this.hit(t,fresh)}
+  word(s,o,x,t){return layer(s,x,o.wy,`font-family="Bangers" font-size="${o.ws}" letter-spacing="1"`,[...deep(2+Math.min(t,4),K,9),{f:K,s:K,w:10},{f:o.wc}])}
+  ring(r,c,w,ms,delay=0){const e=document.createElementNS('http://www.w3.org/2000/svg','ellipse');for(const [k,v] of Object.entries({cx:210,cy:140,rx:r,ry:r*.66,fill:'none',stroke:c,'stroke-width':w,class:'c',opacity:0}))e.setAttribute(k,v);this.fx.append(e);this.go(e,[{transform:'scale(.35)',opacity:1},{transform:'scale(1)',opacity:0}],ms,'ease-out',delay)}
+  flash(r,c,ms){const g=document.createElementNS('http://www.w3.org/2000/svg','polygon');g.setAttribute('points',star(210,140,10,r,r*.35,.7,2));g.setAttribute('fill',c);g.setAttribute('class','c');g.setAttribute('opacity',0);this.fx.append(g);this.go(g,[{transform:'scale(.3)',opacity:1},{transform:'scale(.9)',opacity:1,offset:.5},{transform:'scale(1.1)',opacity:0}],ms)}
+  shake(d,ms){const f=[];for(let i=0;i<8;i++)f.push({transform:`translate(${(i%2?d:-d)*(1-i/8)}px,${(i%3-1)*d*.5*(1-i/8)}px)`});f.push({transform:'none'});this.go(this.all,f,ms,'linear')}
+  // Every heal plays a hit; reaching a new tier plays the bigger entrance
+  hit(t,fresh){
+    const slam=(z,ms)=>this.go(this.n,[{transform:`scale(${z})`,opacity:z>1.5?0:1},{transform:'scale(.9)',opacity:1,offset:.5},{transform:'scale(1.05)',offset:.75},{transform:'none'}],ms);
+    const kick=(z,ms)=>this.go(this.bg,[{transform:`scale(${z})`},{transform:'none'}],ms), come=(f,ms,d)=>this.go(this.w,[f,{transform:'scale(.9)',opacity:1,offset:.7},{transform:'none',opacity:1}],ms,'ease-out',d);
+    if(t==0){slam(1.1,140);if(fresh){this.go(this.bg,[{transform:'scaleX(.3)',opacity:0},{transform:'none',opacity:1}],220);come({transform:'none',opacity:0},220,60)}}
+    if(t==1){slam(1.3,190);if(fresh){this.go(this.bg,[{transform:'scale(.2)'},{transform:'scale(1.1)',offset:.6},{transform:'none'}],280);come({transform:'translateY(16px) scale(.6)',opacity:0},260,120)}}
+    if(t==2){slam(1.65,230);kick(1.05,180);if(fresh){this.go(this.bg,[{transform:'scale(.1) rotate(-50deg)'},{transform:'scale(1.12) rotate(5deg)',offset:.6},{transform:'none'}],320);come({transform:'translateY(-30px) scale(1.6)',opacity:0},300,150);this.ring(190,'#d8ff5a',8,380)}}
+    if(t==3){slam(2,250);kick(1.09,200);this.shake(5,260);this.flash(150,'#fff',170);if(fresh){this.go(this.bg,[{transform:'scale(.05) rotate(70deg)'},{transform:'scale(1.18) rotate(-6deg)',offset:.55},{transform:'none'}],360);come({transform:'translate(-60px,-40px) scale(2)',opacity:0},340,170);this.flash(230,'#ffe838',300);this.ring(220,'#fff',12,460)}}
+    if(t==4){slam(2.4,270);kick(1.14,220);this.shake(9,340);this.flash(200,'#fff',200);this.ring(210,'#38e8ff',9,360);if(fresh){this.go(this.bg,[{transform:'scale(.02) rotate(-160deg)'},{transform:'scale(1.2) rotate(8deg)',offset:.5},{transform:'scale(.96)',offset:.75},{transform:'none'}],480);come({transform:'scale(3)',opacity:0},420,220);this.flash(290,'#fff',420);this.ring(230,'#fff',18,520);this.ring(230,'#ffd21a',12,620,130);this.shake(15,620)}}
+    if(t==5){this.shake(8,420);this.go(this.bg,[{transform:'scale(1.12)'},{transform:'scale(1,.86)',offset:.5},{transform:'none'}],420);come({transform:'translateY(-40px) rotate(-14deg)',opacity:0},420,160);
+      this.go($('.h1',this.n),[{transform:'translate(6px,5px)'},{transform:'translate(6px,5px)',offset:.35},{transform:'none'}],520);this.go($('.h2',this.n),[{transform:'translate(-7px,-8px)'},{transform:'translate(-7px,-8px)',offset:.35},{transform:'translate(2px,9px) rotate(3deg)',offset:.75},{transform:'none'}],520)}
+  }
+  fade(){this.el.classList.add('gone')}
+}
+
+// ---- page
+const all=[...T,LOST];
+$('#tiers').innerHTML=all.map((o,i)=>`<article data-t="${i}"><div class="stage"></div><h2>${o.name}<span>${o.range}</span></h2><p>${o.about}</p></article>`).join('');
+let far=false;
+const views=[...document.querySelectorAll('.stage')].map(el=>{el.innerHTML='<div class="world"><div></div></div>';return {el,world:el.firstChild,main:el.id=='main',c:new Counter(el.firstChild.firstChild)}});
+const main=views[0].c, cells=views.slice(1);
+function fit(){for(const v of views){const full=v.main&&far,w=full?2560:v.main?1160:560,h=full?1440:v.main?600:330,k=v.el.clientWidth/w;
+  const cx=full?0:v.main?1100:POS.x-70,cy=full?0:v.main?770:POS.y-35;
+  v.el.style.height=h*k+'px';v.world.style.cssText=`width:${w}px;height:${h}px;transform:scale(${k});background-position:${-cx}px ${-cy}px`;
+  v.c.el.style.left=POS.x-cx+'px';v.c.el.style.top=POS.y-cy+'px'}}
+let S={n:0,last:-1,drop:-1},idle,timer,on=false;
+function draw(){const d=S.drop>=0;main.show(d?S.drop:S.n,d);const t=d?5:tier(S.n);document.querySelectorAll('article').forEach((e,i)=>e.classList.toggle('now',i==t));
+  $('#say').textContent=d?SPELL[S.last]+' twice in a row. Chain lost at '+S.drop+'.':S.last<0?'':SPELL[S.last]+'. Chain '+S.n+'.';
+  clearTimeout(idle);idle=setTimeout(()=>{main.fade();$('#say').textContent='Faded out. The next heal brings it back.'},5000)}
+function heal(i){const same=S.last==i;S={drop:same?S.n:-1,n:S.last<0||same?0:S.n+1,last:i};draw()}
+function run(ms){timer=setTimeout(()=>{if(S.n>=20){heal(S.last);run(7000)}else{heal((S.last+1)%3);run(850)}},ms)}
+function play(y){on=y;clearTimeout(timer);$('#play').textContent=y?'Pause':'Play';if(y)run(700)}
+// Tier cards replay their own entrance and hits while on screen
+const seen=new Set();
+const io=new IntersectionObserver(es=>es.forEach(e=>{e.isIntersecting?seen.add(e.target):seen.delete(e.target);e.target.classList.toggle('off',!e.isIntersecting)}));
+const span=[3,3,4,5,6];let beat=0;
+cells.forEach((v,i)=>{v.k=0;io.observe(v.el);i<5?v.c.show(AT[i]):v.c.show(20,true)});
+setInterval(()=>{if(!on||calm.matches||document.hidden)return;beat++;cells.forEach((v,i)=>{if(!seen.has(v.el)||(beat+i)%2)return;v.k++;
+  if(i==5){if(v.k%3==0){v.c.t=null;v.c.show(20,true)}return}
+  const m=v.k%(span[i]+1);if(m==span[i]){v.c.t=null;v.c.show(AT[i]);v.k=0}else v.c.show(AT[i]+m)})},450);
+document.addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;
+  if(b.id=='play')play(!on);
+  else if(b.dataset.h){play(false);heal(+b.dataset.h)}
+  else if(b.id=='top'){play(false);S={n:15,last:(S.last+1)%3,drop:-1};main.t=null;draw()}
+  else if(b.id=='near'||b.id=='far'){far=b.id=='far';$('#near').setAttribute('aria-pressed',!far);$('#far').setAttribute('aria-pressed',far);fit()}});
+new ResizeObserver(fit).observe($('#main'));
+fit();S={n:0,last:0,drop:-1};draw();play(!calm.matches);
+window.__t={set(n,d){play(false);S={n:d?0:n,last:0,drop:d?n:-1};main.t=null;draw()},S:()=>({...S,on,gone:main.el.classList.contains('gone')}),main};
+}
+</script>
+</body>
+</html>
