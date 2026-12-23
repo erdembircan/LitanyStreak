@@ -5,7 +5,7 @@ local PREFIX = "|cffffe838Litany Streak|r: "
 local IDLE = 5 -- seconds without a heal before the counter fades
 local HOME_X, HOME_Y = 546, -446 -- default place, in design units from the screen's centre
 
-local anchor, counter, editBox
+local anchor, counter, editBox, icon
 local isPriest = false
 local enabled = false -- true while Litany of Light is taken; nothing shows otherwise
 local editModeOpen = false
@@ -151,8 +151,13 @@ local function test()
 end
 
 -- ---------------------------------------------------------------------------
--- Edit Mode: the counter can be moved and resized only while it is open
+-- Unlocking: the counter can be moved and resized only in the game's Edit Mode,
+-- or after a right-click on the minimap icon
 -- ---------------------------------------------------------------------------
+
+local function inEditMode()
+	return editModeOpen
+end
 
 local function startEditing()
 	stopRun()
@@ -164,7 +169,7 @@ local function startEditing()
 	-- Last, and only when needed: the box depends on the game's own Edit Mode
 	-- parts, and trouble there must not stop the counter from working
 	if not editBox then
-		editBox = ns.NewEditBox({ anchor = anchor, GetSize = getSize, SetSize = setSize, OnMoved = savePosition })
+		editBox = ns.NewEditBox({ anchor = anchor, GetSize = getSize, SetSize = setSize, OnMoved = savePosition, InEditMode = inEditMode })
 		ns.editBox = editBox
 	end
 	editBox.Open()
@@ -182,6 +187,7 @@ local function stopEditing()
 end
 
 local function enterEditMode()
+	stopEditing() -- unlocked from the minimap: Edit Mode takes over
 	editModeOpen = true
 	if enabled then
 		startEditing()
@@ -191,6 +197,20 @@ end
 local function exitEditMode()
 	editModeOpen = false
 	stopEditing()
+end
+
+-- Edit Mode is its own lock, so the icon leaves the counter alone there
+local function toggleLock()
+	if editModeOpen then
+		return
+	end
+	if editing then
+		stopEditing()
+	elseif InCombatLockdown() then
+		Print("The counter stays locked during a fight.")
+	else
+		startEditing()
+	end
 end
 
 -- ---------------------------------------------------------------------------
@@ -229,7 +249,12 @@ local function checkTalent()
 		if editModeOpen then
 			startEditing()
 		end
+		icon = icon or ns.NewMinimapIcon({ OnLeftClick = ns.ToggleRecord, OnRightClick = toggleLock })
+		icon:Show()
 	else
+		if icon then
+			icon:Hide()
+		end
 		ns.Streak:LeaveCombat()
 		stopEditing()
 		stopRun()
@@ -253,6 +278,7 @@ function handlers.ADDON_LOADED(name)
 	local db = LitanyStreakDB
 	db.best = tonumber(db.best) or 0
 	db.x, db.y = tonumber(db.x) or HOME_X, tonumber(db.y) or HOME_Y
+	db.iconAngle = tonumber(db.iconAngle) or ns.ICON_ANGLE
 	db.size = math.min(math.max(tonumber(db.size) or 100, ns.MIN_SIZE), ns.MAX_SIZE)
 	ns.db = db
 end
@@ -299,6 +325,9 @@ function handlers.PLAYER_REGEN_DISABLED()
 	checkTalent()
 	if not enabled then
 		return
+	end
+	if editing and not editModeOpen then
+		stopEditing()
 	end
 	if testing then
 		stopRun()
@@ -387,6 +416,6 @@ SlashCmdList.LITANYSTREAK = function(msg)
 		end
 		Print(debugging and "Debug on. Every spell you cast is listed, and heals count out of combat without being saved. /litany debug turns it off." or "Debug off.")
 	else
-		Print("/litany shows your highest streak. /litany test plays a sample run. /litany reset puts the counter back to its first place and size. /litany debug lists the spells you cast and counts heals out of combat. Open Edit Mode to move or resize the counter.")
+		Print("/litany shows your highest streak. /litany test plays a sample run. /litany reset puts the counter back to its first place and size. /litany debug lists the spells you cast and counts heals out of combat. Right-click the minimap icon or open Edit Mode to move or resize the counter.")
 	end
 end

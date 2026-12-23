@@ -8,9 +8,15 @@ A comic-book combo counter for Holy Priests in World of Warcraft Forever, built 
 - When a streak breaks, or combat ends, it is checked against your highest one. A new record is announced in your chat window, visible only to you. Records are kept per character.
 - The counter fades after 5 seconds without a heal and returns on the next one.
 
+## Minimap icon
+
+- Left-click opens or closes your highest streak.
+- Right-click unlocks the counter to move and resize it. Right-click again to lock it. It also locks itself when a fight starts.
+- Drag the icon to move it around the minimap. Its place is kept per character.
+
 ## Moving and resizing it
 
-Open the game's Edit Mode. Drag the counter to move it, or click it for a size slider from 50% to 150%. It is locked whenever Edit Mode is closed. Place and size are kept per character.
+Right-click the minimap icon, or open the game's Edit Mode. Drag the counter to move it, or click it for a size slider from 50% to 150%. Otherwise it is locked. Place and size are kept per character.
 
 ## Commands
 
@@ -37,6 +43,7 @@ ln -s "$PWD/LitanyStreak" "/Applications/World of Warcraft/_forever_/Interface/A
 
 - `luacheck .` lints the code (`brew install luacheck`). Game functions the addon uses are listed in `.luacheckrc`; add new ones there.
 - `luajit tests/run.lua` runs the tests against a stand-in for the game client.
+- `luajit tests/acceptance/minimap.lua` runs the acceptance tests for the minimap icon the same way.
 - `tools/export-art.mjs` rebuilds the textures and `Art.lua` from `tools/design.html`. It needs Playwright and ImageMagick.
 
 GitHub runs the lint, the tests, the license check and a trial package on every push to `main` and every pull request.

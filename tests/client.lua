@@ -20,6 +20,7 @@ local M = C.methods
 function M:SetSize(w, h) self.w, self.h = w, h end
 function M:SetWidth(w) self.w = w end
 function M:SetHeight(h) self.h = h end
+function M:GetWidth() return self.w end
 function M:GetHeight() return self.h end
 function M:GetScale() return self.scale end
 function M:SetScale(s) assert(s > 0); self.scale = s end
@@ -51,6 +52,7 @@ function M:GetFrameLevel() return self.level end
 function M:CreateTexture(_, layer) local t = object("Texture", self); t.layer = layer or "ARTWORK"; return t end
 function M:CreateFontString(_, layer) local t = object("FontString", self); t.layer = layer or "ARTWORK"; return t end
 function M:SetTexture(f) self.file = f end
+function M:SetHighlightTexture(f) self.highlight = f end
 function M:SetColorTexture(...) self.color = { ... } end
 function M:SetTexCoord(...) self.uv = { ... } end
 function M:SetVertexColor(...) self.vertex = { ... } end
