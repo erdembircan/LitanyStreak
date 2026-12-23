@@ -19,7 +19,7 @@ Open the game's Edit Mode. Drag the counter to move it, or click it for a size s
 | `/litany` | Shows your highest streak (also in the addon menu by the minimap) |
 | `/litany test` | Plays a sample run out of combat; type it again to stop |
 | `/litany reset` | Puts the counter back to its first place and size |
-| `/litany debug` | Lists every spell you cast and whether it counts |
+| `/litany debug` | Lists every spell you cast and whether it counts, and counts heals out of combat. Those streaks are never saved. Type it again to turn it off |
 
 The heals that count are listed in `LitanyStreak/Spells.lua`.
 
