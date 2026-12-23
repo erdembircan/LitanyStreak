@@ -36,6 +36,15 @@ jobs:
         uses: BigWigsMods/packager@01e8631a69c69d7654c788d152630d5fed9e3812 # v2.7.0
         env:
           GITHUB_OAUTH: ${{ secrets.GITHUB_TOKEN }}
+      - name: Check that there is a CurseForge token
+        env:
+          CF_API_TOKEN: ${{ secrets.CF_API_TOKEN }}
+        run: |
+          # Without one the packager skips CurseForge and still reports success
+          if [ -z "$CF_API_TOKEN" ]; then
+            echo "::error::The secret CF_API_TOKEN is missing, so nothing was sent to CurseForge"
+            exit 1
+          fi
       - name: Publish on CurseForge
         uses: BigWigsMods/packager@01e8631a69c69d7654c788d152630d5fed9e3812 # v2.7.0
         env:
