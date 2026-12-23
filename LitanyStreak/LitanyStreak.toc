@@ -13,4 +13,5 @@ Art.lua
 Streak.lua
 Counter.lua
 Record.lua
+EditMode.lua
 Core.lua

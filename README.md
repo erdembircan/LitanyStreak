@@ -8,9 +8,9 @@ A comic-book combo counter for Holy Priests in World of Warcraft Forever, built 
 - When a streak breaks, or combat ends, it is checked against your highest one. A new record is announced in your chat window, visible only to you. Records are kept per character.
 - The counter fades after 5 seconds without a heal and returns on the next one.
 
-## Moving it
+## Moving and resizing it
 
-Open the game's Edit Mode and drag the counter. It is locked whenever Edit Mode is closed.
+Open the game's Edit Mode. Drag the counter to move it, or click it for a size slider from 50% to 150%. It is locked whenever Edit Mode is closed. Place and size are kept per character.
 
 ## Commands
 
@@ -18,7 +18,7 @@ Open the game's Edit Mode and drag the counter. It is locked whenever Edit Mode 
 |---|---|
 | `/litany` | Shows your highest streak (also in the addon menu by the minimap) |
 | `/litany test` | Plays a sample run out of combat; type it again to stop |
-| `/litany reset` | Moves the counter back to its first place |
+| `/litany reset` | Puts the counter back to its first place and size |
 | `/litany debug` | Lists every spell you cast and whether it counts |
 
 The heals that count are listed in `LitanyStreak/Spells.lua`.

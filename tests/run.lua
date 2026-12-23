@@ -94,12 +94,57 @@ C.tick(14); check(ns.counter.tier == 4, "the sample climbs to Litany")
 C.tick(2); check(ns.counter.tier == 5, "then breaks"); C.tick(3); check(ns.counter.tier == 0, "then starts over")
 local anchor = ns.counter.frame.parent
 C.fight(true); climb(4); check(ns.Streak.count == 4 and ns.counter.count ~= 4, "a fight during Edit Mode still counts, sample stays up"); C.fight(false)
-anchor.points = { { "CENTER", UIParent, "CENTER", -300, 200 } }
+ns.editBox.box.scripts.OnDragStart(); anchor.points = { { "CENTER", UIParent, "CENTER", -300, 200 } } -- still held when Edit Mode closes
 C.callbacks["EditMode.Exit"](); check(math.abs(ns.db.x + 300) < 0.01 and math.abs(ns.db.y - 200) < 0.01, "closing Edit Mode saves the place")
 check(not ns.counter.frame:IsShown(), "and hides the sample"); C.tick(5); check(not ns.counter.frame:IsShown(), "and the sample does not come back")
 check(#C.chat == 0, "samples never set a record: " .. #C.chat)
 local moved = C.start(LitanyStreakDB); local x = moved.counter.frame.parent.points[1][4]; check(math.abs(x + 300) < 0.01, "place is kept after a reload")
 SlashCmdList.LITANYSTREAK("reset"); check(moved.db.x == 546, "/litany reset")
+
+-- The size slider, on a counter in several places
+local function near(a, b) return math.abs(a - b) < 0.01 end
+local function middle(o) local l, b, w, h = C.rect(o); return l + w / 2, b + h / 2, w, h end
+for _, spot in ipairs({ { 546, -446 }, { 0, 0 }, { -900, 500 }, { 900, -10 } }) do
+	ns = fresh({ x = spot[1], y = spot[2] }); local frame = ns.counter.frame.parent; local at = "at " .. spot[1] .. "," .. spot[2] .. ": "
+	check(ns.editBox == nil, at .. "nothing to click outside Edit Mode")
+	C.callbacks["EditMode.Enter"](); local e = ns.editBox; check(e.box.look == "highlighted" and not e.window:IsShown(), at .. "Edit Mode highlights the box")
+	local x, y, w, h = middle(frame); EditModeManagerFrame:SelectSystem("a game frame")
+	e.box.scripts.OnMouseDown(); check(e.box.look == "selected" and e.window:IsShown() and EditModeManagerFrame.selected == nil, at .. "a click opens the window and lets go of the game's selection")
+	check(e.slider.value == 100 and e.slider.right == "100%", at .. "slider starts at 100%")
+	local _, wy, _, wh = middle(e.window)
+	for _, percent in ipairs({ 50, 75, 105, 150 }) do
+		e.slider:SetValue(percent); local x2, y2, w2, h2 = middle(frame)
+		check(ns.db.size == percent and near(w2 / w, percent / 100) and near(h2 / h, percent / 100), at .. percent .. "% is that size")
+		check(near(x, x2) and near(y, y2) and ns.db.x == spot[1] and ns.db.y == spot[2], at .. percent .. "% grows around its centre")
+		check(math.abs(wy - y2) >= (wh + h2) / 2 and wy == select(2, middle(e.window)), at .. percent .. "% does not reach or move the window")
+	end
+	e.slider:SetValue(500); check(ns.db.size == 150, at .. "stops at 150%")
+	check(wy - wh / 2 >= 0 and wy + wh / 2 <= UIParent:GetHeight(), at .. "the window fits on the screen's height")
+	-- drag at a changed size
+	e.slider:SetValue(60); e.box.scripts.OnDragStart(); check(frame.moving, at .. "dragging moves it")
+	frame.points = { { "CENTER", UIParent, "CENTER", 100 / 0.6, -50 / 0.6 } }; e.box.scripts.OnDragStop()
+	check(not frame.moving and near(ns.db.x, 100) and near(ns.db.y, -50) and ns.db.size == 60, at .. "the place is right at 60% too")
+	local again = C.start(LitanyStreakDB); check(again.db.size == 60 and near((select(3, middle(again.counter.frame.parent))) / w, 0.6), at .. "size is kept after a reload")
+end
+ns = fresh(); C.callbacks["EditMode.Enter"](); local e = ns.editBox; e.box.scripts.OnMouseDown(); e.slider:SetValue(70); ns.db.x = 5
+e.reset.scripts.OnClick(); check(ns.db.size == 100 and ns.db.x == 5 and e.slider.right == "100%", "the button resets the size, not the place")
+e.slider:SetValue(120); SlashCmdList.LITANYSTREAK("reset"); check(ns.db.size == 100 and ns.db.x == 546 and e.slider.right == "100%" and e.window:IsShown(), "/litany reset updates the open window")
+EditModeManagerFrame:SelectSystem("a game frame"); check(not e.window:IsShown() and e.box.look == "highlighted" and EditModeManagerFrame.selected == "a game frame", "selecting a game element closes ours")
+e.box.scripts.OnMouseDown(); local function press(key) if e.window:IsShown() and e.window.keyboard then e.window.scripts.OnKeyDown(e.window, key); return e.window.propagate end return true end
+check(press("W") and e.window:IsShown(), "other keys still reach the game")
+check(not press("ESCAPE") and not e.window:IsShown() and e.box.look == "highlighted" and e.box:IsShown() and press("ESCAPE"), "Esc closes the window but keeps the box, the next Esc reaches the game")
+e.box.scripts.OnMouseDown(); check(press("W") and press("1"), "keys reach the game again after an Esc"); C.fight(true); check(press("W"), "and when a fight starts"); C.fight(false)
+e.window:Hide(); check(e.box.look == "highlighted", "the X lets go too")
+EditModeManagerFrame:SelectSystem("a game frame"); C.fight(true); e.box.scripts.OnMouseDown(); check(e.window:IsShown() and EditModeManagerFrame.selected == "a game frame", "in combat the game's window is left alone"); check(press("W"), "opened in combat it catches no keys"); C.fight(false)
+C.group = 2; C.fire("ACTIVE_TALENT_GROUP_CHANGED"); check(not e.window:IsShown() and not e.box:IsShown(), "losing the talent closes the window"); C.group = 1; C.fire("ACTIVE_TALENT_GROUP_CHANGED")
+check(e.box:IsShown() and not e.window:IsShown(), "getting it back shows the box"); e.box.scripts.OnMouseDown()
+C.callbacks["EditMode.Exit"](); check(not e.box:IsShown() and not e.window:IsShown(), "closing Edit Mode closes both"); EditModeManagerFrame:ClearSelectedSystem(); check(not e.box:IsShown(), "and nothing brings the box back")
+for _, bad in ipairs({ "big", -20, 9000, false }) do ns = fresh({ size = bad }); check(ns.db.size >= 50 and ns.db.size <= 150, "bad saved size is repaired: " .. tostring(bad)) end
+
+-- If the game's Edit Mode parts ever change, only the slider is lost
+ns = fresh(); local part = C.templates.EditModeSystemSelectionTemplate; C.templates.EditModeSystemSelectionTemplate = nil
+check(not pcall(C.callbacks["EditMode.Enter"]), "(a missing game part is an error)"); C.templates.EditModeSystemSelectionTemplate = part
+C.callbacks["EditMode.Exit"](); C.fight(true); climb(4); check(ns.Streak.count == 4 and ns.counter.frame:IsShown() and ns.counter.count == 4, "but the counter still works in fights"); C.fight(false)
 
 -- Test run
 ns = fresh(); SlashCmdList.LITANYSTREAK("test"); C.tick(14); check(ns.counter.tier == 4, "/litany test climbs")
