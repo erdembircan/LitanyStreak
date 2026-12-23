@@ -45,14 +45,19 @@ ln -s "$PWD/LitanyStreak" "/Applications/World of Warcraft/_forever_/Interface/A
 
 - `luacheck .` lints the code (`brew install luacheck`). Game functions the addon uses are listed in `.luacheckrc`; add new ones there.
 - `luajit tests/run.lua` runs the tests against a stand-in for the game client.
-- `luajit tests/acceptance/minimap.lua` runs the acceptance tests for the minimap icon the same way, and `luajit tests/acceptance/icon.lua` those for the addon's own icon.
-- `tools/export-art.mjs` rebuilds the textures and `Art.lua` from `tools/design.html`. It needs Playwright and ImageMagick.
+- `luajit tests/acceptance/minimap.lua` runs the acceptance tests for the minimap icon the same way, `luajit tests/acceptance/icon.lua` those for the addon's own icon, and `luajit tests/acceptance/release.lua` those for the files a release is made from.
+- `tools/export-art.mjs` rebuilds the textures, `Art.lua` and the CurseForge logo (`curseforge/logo.png`) from `tools/design.html`. It needs Playwright and ImageMagick.
 - The addon's icon is named only in `LitanyStreak/LitanyStreak.toc`, on the `IconTexture` line. The minimap icon reads it from there.
 
 GitHub runs the lint, the tests, the license check and a trial package on every push to `main` and every pull request.
 
 ## Releasing
 
-The version comes from the Git tag, so a linked copy shows `@project-version@` in the game. Pushing a tag such as `v0.1.0` builds the zip and attaches it to a GitHub release. Nothing is sent to CurseForge or Wago.
+The version comes from the Git tag, so a linked copy shows `@project-version@` in the game. To release:
+
+1. Add the new version and what changed for players at the top of `CHANGELOG.md`.
+2. Once that is on `main`, push a tag such as `v1.0.0`. This runs the tests, builds the zip, attaches it to a GitHub release and uploads it to CurseForge. A tag with `alpha` or `beta` in its name is uploaded as that type.
+
+The upload uses the project ID in `LitanyStreak/LitanyStreak.toc` and the repository secret `CF_API_TOKEN`, a token from the [CurseForge authors site](https://authors.curseforge.com/#/settings/api-tokens). Without either, CurseForge is skipped. Nothing is sent to Wago.
 
 The Bangers font is included under the SIL Open Font License; see `LitanyStreak/Fonts/OFL.txt`.

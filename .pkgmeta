@@ -9,3 +9,9 @@ ignore:
   - README.md
   - tests
   - tools
+  - curseforge
+
+# Sent to CurseForge and GitHub as the release notes.
+manual-changelog:
+  filename: CHANGELOG.md
+  markup-type: markdown
