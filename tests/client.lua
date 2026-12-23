@@ -41,7 +41,8 @@ function M:EnableKeyboard(v) self.keyboard = v end
 function M:SetPropagateKeyboardInput(v) assert(not C.combat, "forbidden in combat"); self.propagate = v end
 function M:SetMovable() end
 function M:SetClampedToScreen() end
-function M:RegisterForDrag() end
+function M:RegisterForDrag(...) self.drags = { ... } end
+function M:RegisterForClicks(...) self.clicks = { ... } end
 function M:StartMoving() self.moving = true end
 function M:StopMovingOrSizing() self.moving = false end
 function M:SetFrameStrata(s) self.strata = s end
@@ -86,6 +87,7 @@ local function rect(o)
 	return x - a[1] * w, y - a[2] * h, w, h
 end
 C.rect = rect
+function M:GetEffectiveScale() return effective(self) end
 function M:GetCenter() local l, b, w, h = rect(self); local s = effective(self); return (l + w / 2) / s, (b + h / 2) / s end
 
 local function visible(o) while o do if not o.shown then return false end o = o.parent end return true end
@@ -148,6 +150,8 @@ function C.cast(id, at) C.now = C.now + (at or 1); C.fire("UNIT_SPELLCAST_SENT",
 function C.start(saved)
 	all, C.events, C.chat, C.timers, C.callbacks = {}, {}, {}, {}, {}
 	UIParent = object("Frame"); UIParent.w, UIParent.h = W, H
+	Minimap = object("Frame", UIParent); Minimap:SetSize(140, 140); Minimap:SetPoint("TOPRIGHT", UIParent, "TOPRIGHT", -20, -20)
+	C.cursor = { 0, 0 }; GetCursorPosition = function() return C.cursor[1], C.cursor[2] end
 	CreateFrame = function(kind, name, parent, template)
 		local f = object(kind, parent or UIParent); if name then _G[name] = f end
 		if template then assert(C.templates[template], "unknown template " .. template)(f) end
