@@ -63,7 +63,7 @@ const $=(q,r=document)=>r.querySelector(q), calm=matchMedia('(prefers-reduced-mo
 const tier=n=>AT.findLastIndex(a=>n>=a);
 const layer=(inner,x,y,attr,ls)=>ls.map(l=>`<text x="${x+(l.dx||0)}" y="${y+(l.dy||0)}" ${attr} fill="${l.f}" ${l.s?`stroke="${l.s}" stroke-width="${l.w}" stroke-linejoin="round"`:''}>${inner}</text>`).join('');
 const deep=(n,f,w)=>Array.from({length:n},(_,i)=>({dx:n-i,dy:n-i,f,s:f,w}));
-const star=(cx,cy,n,r1,r2,sq,seed)=>{let p='';for(let i=0;i<n*2;i++){const a=i*Math.PI/n-Math.PI/2,r=(i%2?r2:r1)*(1+.17*Math.sin(i*seed*2.7));p+=`${(cx+r*Math.cos(a)).toFixed(1)},${(cy+r*sq*Math.sin(a)).toFixed(1)} `}return p};
+const star=(cx,cy,n,r1,r2,sq,seed,rough=.17)=>{let p='';for(let i=0;i<n*2;i++){const a=i*Math.PI/n-Math.PI/2,r=(i%2?r2:r1)*(1+rough*Math.sin(i*seed*2.7));p+=`${(cx+r*Math.cos(a)).toFixed(1)},${(cy+r*sq*Math.sin(a)).toFixed(1)} `}return p};
 const poly=(p,f,x='')=>`<polygon points="${p}" fill="${f}" ${x}/>`;
 const dots=(id,c,r,o)=>`<pattern id="${id}" width="10" height="10" patternUnits="userSpaceOnUse" patternTransform="rotate(30)"><circle cx="5" cy="5" r="${r}" fill="${c}" opacity="${o}"/></pattern>`;
 const five=(cx,cy,r)=>star(cx,cy,5,r,r*.45,1,0);
@@ -100,7 +100,17 @@ function wheel(n,r,c){let v='';for(let i=0;i<n;i++){const a=i*2*Math.PI/n,b=a+Ma
 function stars(n,c,d,s){let v='';for(let i=0;i<n;i++){const a=i*2.4+.5,k=.8+(i*37%10)/25;v+=`<g class="b fly" style="--x:${(d*k*Math.cos(a)).toFixed(0)}px;--y:${(d*.58*k*Math.sin(a)).toFixed(0)}px;animation:fly ${s}s ${(-i*s/n).toFixed(2)}s linear infinite">${poly(five(210,140,13),c,`stroke="${K}" stroke-width="3" stroke-linejoin="round"`)}</g>`}return v}
 function bolt(x,y,f,d){return `<g transform="translate(${x} ${y}) scale(${f} 1)"><path d="M0 -34L30 -6L14 -2L40 34L-2 8L14 2z" fill="#fffde0" stroke="${K}" stroke-width="5" stroke-linejoin="round" style="animation:zap 1.05s ${-d}s linear infinite"/></g>`}
 
-window.X={T,LOST,layer,deep,star,poly,five,wheel,dots,K};let uid=0;
+// The addon's icon, in a 256 x 256 box: a holy cross in the number gold on the Heavenly! burst
+function icon(size){
+  const cross='M106 42L152 38L150 84L198 82L200 126L150 128L152 214L104 218L106 130L58 132L56 88L106 86z';
+  const line=(f,w,d=0)=>`<path d="${cross}" transform="translate(${d} ${d})" fill="${f}" stroke="${f}" stroke-width="${w}" stroke-linejoin="round"/>`;
+  return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256" width="${size}" height="${size}" style="display:block"><defs><pattern id="icond" width="16" height="16" patternUnits="userSpaceOnUse" patternTransform="rotate(30)"><circle cx="8" cy="8" r="4.6" fill="#6d0046" opacity=".5"/></pattern><linearGradient id="icong" x1="0" y1="0" x2="0" y2="1"><stop offset=".08" stop-color="#ffffff"/><stop offset=".5" stop-color="#ffe838"/><stop offset=".95" stop-color="#ff7a00"/></linearGradient></defs>
+  <rect width="256" height="256" fill="#ec1c7d"/><g transform="translate(-82 -12) rotate(5.73 210 140)">${wheel(10,260,'#ff5aa8')}</g><rect width="256" height="256" fill="url(#icond)"/>
+  ${poly(star(128,128,12,134,92,1,1.3,.12),K)}${poly(star(128,128,12,122,84,1,1.3,.12),'#ff8a1f')}
+  <g transform="rotate(-6 128 128)">${[10,8,6,4,2,0].map(d=>line(K,26,d)).join('')}${line('#fff',12)}${line('url(#icong)',0)}</g></svg>`;
+}
+
+window.X={T,LOST,layer,deep,star,poly,five,wheel,dots,icon,K};let uid=0;
 class Counter{
   constructor(el){this.u='u'+(++uid);this.el=el;el.classList.add('hud');el.innerHTML='<svg viewBox="0 0 420 260"><g class="all c"><g class="bg c"></g><g class="fx"></g><g class="n c"></g><g class="w b"></g></g></svg>';
     for(const k of ['all','bg','fx','n','w'])this[k]=$('.'+k,el);this.t=null}
@@ -136,6 +146,7 @@ class Counter{
 }
 
 // ---- page
+$('h1').insertAdjacentHTML('beforebegin',icon(64));$('h1').style.marginRight='auto';
 const all=[...T,LOST];
 $('#tiers').innerHTML=all.map((o,i)=>`<article data-t="${i}"><div class="stage"></div><h2>${o.name}<span>${o.range}</span></h2><p>${o.about}</p></article>`).join('');
 let far=false;

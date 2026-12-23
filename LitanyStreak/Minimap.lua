@@ -1,5 +1,5 @@
 -- The minimap icon: click it, or drag it around the minimap's edge.
-local _, ns = ...
+local addon, ns = ...
 
 ns.ICON_ANGLE = 200 -- default place, in degrees counterclockwise from the right
 
@@ -16,8 +16,7 @@ function ns.NewMinimapIcon(owner)
 	button:SetHighlightTexture("Interface\\Minimap\\UI-Minimap-ZoomButton-Highlight", "ADD")
 
 	local picture = button:CreateTexture(nil, "ARTWORK")
-	picture:SetTexture("Interface\\Icons\\Spell_Holy_FlashHeal")
-	picture:SetTexCoord(0.08, 0.92, 0.08, 0.92) -- without the square frame
+	picture:SetTexture(C_AddOns.GetAddOnMetadata(addon, "IconTexture")) -- the .toc file says which
 	picture:SetSize(18, 18)
 	picture:SetPoint("CENTER")
 

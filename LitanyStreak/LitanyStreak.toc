@@ -4,7 +4,7 @@
 ## Author: Erdem Bircan
 ## Version: @project-version@
 ## SavedVariablesPerCharacter: LitanyStreakDB
-## IconTexture: Interface\Icons\Spell_Holy_FlashHeal
+## IconTexture: Interface\AddOns\LitanyStreak\Art\icon.tga
 ## AddonCompartmentFunc: LitanyStreak_OnCompartmentClick
 
 Spells.lua
