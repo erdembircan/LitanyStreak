@@ -13,6 +13,7 @@ globals = {
 
 -- What the game provides. Only names in use, so a typo is reported.
 read_globals = {
+	"C_AddOns",
 	"C_SpecializationInfo",
 	"C_Spell",
 	"C_SpellBook",

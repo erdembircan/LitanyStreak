@@ -45,8 +45,9 @@ ln -s "$PWD/LitanyStreak" "/Applications/World of Warcraft/_forever_/Interface/A
 
 - `luacheck .` lints the code (`brew install luacheck`). Game functions the addon uses are listed in `.luacheckrc`; add new ones there.
 - `luajit tests/run.lua` runs the tests against a stand-in for the game client.
-- `luajit tests/acceptance/minimap.lua` runs the acceptance tests for the minimap icon the same way.
+- `luajit tests/acceptance/minimap.lua` runs the acceptance tests for the minimap icon the same way, and `luajit tests/acceptance/icon.lua` those for the addon's own icon.
 - `tools/export-art.mjs` rebuilds the textures and `Art.lua` from `tools/design.html`. It needs Playwright and ImageMagick.
+- The addon's icon is named only in `LitanyStreak/LitanyStreak.toc`, on the `IconTexture` line. The minimap icon reads it from there.
 
 GitHub runs the lint, the tests, the license check and a trial package on every push to `main` and every pull request.
 
