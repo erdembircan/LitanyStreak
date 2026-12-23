@@ -22,6 +22,7 @@ read_globals = {
 	"DEFAULT_CHAT_FRAME",
 	"EditModeManagerFrame",
 	"EventRegistry",
+	"GameTooltip",
 	"GetCursorPosition",
 	"GetTime",
 	"InCombatLockdown",

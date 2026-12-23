@@ -153,6 +153,13 @@ rightClick(); C.callbacks["EditMode.Enter"](); check(box.box:IsShown() and box.b
 rightClick(); check(box.box:IsShown(), "a right-click in Edit Mode changes nothing"); C.callbacks["EditMode.Exit"](); check(not box.box:IsShown(), "and closing Edit Mode locks it")
 rightClick(); C.points = { 0, 0 }; C.fire("TRAIT_CONFIG_UPDATED", 101); check(not box.box:IsShown() and not ns.counter.frame:IsShown(), "losing the talent locks an unlocked counter"); C.points = { 1, 0 }
 ns = fresh({ iconAngle = "junk" }); check(ns.db.iconAngle == ns.ICON_ANGLE, "a bad saved icon place is repaired")
+ns = fresh(); icon = LitanyStreakMinimapButton; local tip = GameTooltip; local hints = icon.scripts
+hints.OnEnter(icon); local said = table.concat(tip.lines, "\n"); check(tip.shown and tip.owner == icon and said:find("Left%-click") and said:find("Right%-click") and said:find("Drag"), "hovering the icon says what it can do")
+hints.OnLeave(icon); check(not tip.shown, "and leaving it hides that")
+hints.OnEnter(icon); hints.OnDragStart(icon); check(not tip.shown, "dragging hides it"); hints.OnEnter(icon); check(not tip.shown, "and it stays away until the icon is dropped")
+hints.OnDragStop(icon); hints.OnEnter(icon); check(tip.shown, "then hovering works again")
+C.points = { 0, 0 }; C.fire("TRAIT_CONFIG_UPDATED", 101); check(not tip.shown, "losing the talent takes the tooltip with the icon"); C.points = { 1, 0 }; C.fire("TRAIT_CONFIG_UPDATED", 101)
+tip:SetOwner(UIParent, "ANCHOR_LEFT"); tip:Show(); icon:Hide(); check(tip.shown, "a tooltip of something else is left alone")
 
 -- Debug counts out of combat, but never as a record
 ns = fresh({ best = 2, bestDate = "x" }); local function say(msg) SlashCmdList.LITANYSTREAK(msg) end
