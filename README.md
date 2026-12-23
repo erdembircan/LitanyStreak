@@ -2,7 +2,7 @@
   <img src="curseforge/logo.png" alt="Litany Streak icon" width="128" height="128">
 </p>
 
-# Litany Streak
+<h1 align="center">Litany Streak</h1>
 
 A comic-book combo counter for Holy Priests in World of Warcraft Forever, built around the Litany of Light talent.
 
