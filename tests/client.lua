@@ -21,6 +21,7 @@ function M:SetSize(w, h) self.w, self.h = w, h end
 function M:SetWidth(w) self.w = w end
 function M:SetHeight(h) self.h = h end
 function M:GetHeight() return self.h end
+function M:GetScale() return self.scale end
 function M:SetScale(s) assert(s > 0); self.scale = s end
 function M:ClearAllPoints() self.points = {} end
 function M:SetAllPoints() self.points = { { "ALL" } } end
@@ -30,17 +31,19 @@ function M:SetPoint(p, rel, relp, x, y)
 	self.points[#self.points + 1] = { p, rel, relp, x, y }
 end
 function M:Show() local was = self.shown; self.shown = true; if not was and self.scripts.OnShow then self.scripts.OnShow(self) end end
-function M:Hide() self.shown = false end
+function M:Hide() local was = self.shown; self.shown = false; if was and self.scripts.OnHide then self.scripts.OnHide(self) end end
 function M:SetShown(v) self.shown = v and true or false end
 function M:IsShown() return self.shown end
 function M:SetAlpha(a) self.alpha = a end
 function M:SetScript(n, f) self.scripts[n] = f end
 function M:EnableMouse(v) self.mouse = v end
+function M:EnableKeyboard(v) self.keyboard = v end
+function M:SetPropagateKeyboardInput(v) assert(not C.combat, "forbidden in combat"); self.propagate = v end
 function M:SetMovable() end
 function M:SetClampedToScreen() end
 function M:RegisterForDrag() end
-function M:StartMoving() end
-function M:StopMovingOrSizing() end
+function M:StartMoving() self.moving = true end
+function M:StopMovingOrSizing() self.moving = false end
 function M:SetFrameStrata(s) self.strata = s end
 function M:SetFrameLevel(l) self.level = l end
 function M:GetFrameLevel() return self.level end
@@ -57,6 +60,7 @@ function M:SetTexelSnappingBias() end
 function M:SetFont(f, s) self.font, self.size = f, s end
 function M:SetText(t) self.text = t end
 function M:SetTextColor(...) self.vertex = { ... } end
+function M:SetJustifyH() end
 function M:SetShadowOffset() end
 function M:SetShadowColor() end
 function M:RegisterEvent(e) C.events[e] = self end
@@ -106,6 +110,28 @@ function C.pictures()
 	return list
 end
 
+-- The parts of the game's templates the addon relies on
+local function plain() end
+C.templates = {
+	DialogBorderTranslucentTemplate = plain, UIPanelButtonTemplate = plain,
+	UIPanelCloseButton = function(f) f.scripts.OnClick = function() f.parent:Hide() end end,
+	EditModeSystemSelectionTemplate = function(f)
+		f.mouse = true
+		function f.SetSystem(self, system) self.system = system end
+		function f.ShowHighlighted(self) assert(self.system:GetSystemName()); self.look = "highlighted"; self:Show() end
+		function f.ShowSelected(self) assert(self.system:GetSystemName()); self.look = "selected"; self:Show() end
+	end,
+	-- as in MinimalSlider.lua: values snap to steps and stay in range, Init fires nothing on first use
+	MinimalSliderWithSteppersTemplate = function(f)
+		function f.RegisterCallback(self, event, func, owner) assert(event == "OnValueChanged"); self.hook = function(v) func(owner, v) end end
+		function f.SetValue(self, v)
+			v = math.min(math.max(v, self.min), self.max); v = self.min + math.floor((v - self.min) / self.step + 0.5) * self.step
+			if v ~= self.value then self.value = v; self.right = self.formatters[2](v); if self.ready then self.hook(v) end end
+		end
+		function f.Init(self, v, min, max, steps, formatters) self.min, self.max, self.step, self.formatters = min, max, (max - min) / steps, formatters; self:SetValue(v); self.right = formatters[2](v); self.ready = true end
+	end,
+}
+
 function C.tick(seconds)
 	local stop = C.now + seconds
 	while C.now < stop - 1e-9 do
@@ -122,7 +148,16 @@ function C.cast(id, at) C.now = C.now + (at or 1); C.fire("UNIT_SPELLCAST_SENT",
 function C.start(saved)
 	all, C.events, C.chat, C.timers, C.callbacks = {}, {}, {}, {}, {}
 	UIParent = object("Frame"); UIParent.w, UIParent.h = W, H
-	CreateFrame = function(kind, name, parent) local f = object(kind, parent or UIParent); if name then _G[name] = f end return f end
+	CreateFrame = function(kind, name, parent, template)
+		local f = object(kind, parent or UIParent); if name then _G[name] = f end
+		if template then assert(C.templates[template], "unknown template " .. template)(f) end
+		return f
+	end
+	-- the game's Edit Mode window: one selected element at a time
+	EditModeManagerFrame = { SelectSystem = function(self, system) self.selected = system end, ClearSelectedSystem = function(self) self.selected = nil end }
+	hooksecurefunc = function(t, name, hook) local was = t[name]; t[name] = function(...) was(...); hook(...) end end
+	MinimalSliderWithSteppersMixin = { Event = { OnValueChanged = "OnValueChanged" }, Label = { Right = 2 } }
+	RESET_TO_DEFAULT = "Reset To Default"
 	UISpecialFrames, SlashCmdList, LitanyStreakDB = {}, {}, saved
 	tinsert, strtrim, date = table.insert, function(s) return (s:gsub("^%s+", ""):gsub("%s+$", "")) end, os.date
 	GetTime = function() return C.now end

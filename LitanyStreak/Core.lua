@@ -5,7 +5,7 @@ local PREFIX = "|cffffe838Litany Streak|r: "
 local IDLE = 5 -- seconds without a heal before the counter fades
 local HOME_X, HOME_Y = 546, -446 -- default place, in design units from the screen's centre
 
-local anchor, counter, overlay
+local anchor, counter, editBox
 local isPriest = false
 local enabled = false -- true while Litany of Light is taken; nothing shows otherwise
 local editModeOpen = false
@@ -22,21 +22,40 @@ function ns.ScreenScale()
 end
 
 -- ---------------------------------------------------------------------------
--- Position
+-- Position and size
 -- ---------------------------------------------------------------------------
 
+-- The place is the counter's centre in design units, whatever its size
 local function place()
-	anchor:SetScale(ns.ScreenScale())
+	local size = ns.db.size / 100
+	anchor:SetScale(ns.ScreenScale() * size)
 	anchor:ClearAllPoints()
-	anchor:SetPoint("CENTER", UIParent, "CENTER", ns.db.x, ns.db.y)
+	anchor:SetPoint("CENTER", UIParent, "CENTER", ns.db.x / size, ns.db.y / size)
 end
 
 local function savePosition()
-	local scale = ns.ScreenScale()
+	local scale, size = ns.ScreenScale(), ns.db.size / 100
 	local x, y = anchor:GetCenter()
 	local px, py = UIParent:GetCenter()
-	ns.db.x, ns.db.y = x - px / scale, y - py / scale
+	ns.db.x, ns.db.y = x * size - px / scale, y * size - py / scale
 	place()
+end
+
+local function getSize()
+	return ns.db.size
+end
+
+local function setSize(percent)
+	ns.db.size = percent
+	place()
+end
+
+local function reset()
+	ns.db.x, ns.db.y, ns.db.size = HOME_X, HOME_Y, 100
+	place()
+	if editBox then
+		editBox.Refresh()
+	end
 end
 
 -- ---------------------------------------------------------------------------
@@ -131,61 +150,34 @@ local function test()
 end
 
 -- ---------------------------------------------------------------------------
--- Edit Mode: unlocked while it is open, locked otherwise
+-- Edit Mode: the counter can be moved and resized only while it is open
 -- ---------------------------------------------------------------------------
-
-local function buildOverlay()
-	overlay = CreateFrame("Frame", nil, anchor)
-	overlay:SetAllPoints()
-	overlay:SetFrameStrata("HIGH")
-	overlay:EnableMouse(true)
-	overlay:RegisterForDrag("LeftButton")
-	overlay:SetScript("OnDragStart", function()
-		anchor:StartMoving()
-	end)
-	overlay:SetScript("OnDragStop", function()
-		anchor:StopMovingOrSizing()
-		savePosition()
-	end)
-	local fill = overlay:CreateTexture(nil, "BACKGROUND")
-	fill:SetAllPoints()
-	fill:SetColorTexture(0.2, 0.6, 1, 0.16)
-	for _, side in ipairs({ { "TOPLEFT", "TOPRIGHT" }, { "BOTTOMLEFT", "BOTTOMRIGHT" }, { "TOPLEFT", "BOTTOMLEFT", true }, { "TOPRIGHT", "BOTTOMRIGHT", true } }) do
-		local line = overlay:CreateTexture(nil, "BORDER")
-		line:SetColorTexture(0.35, 0.75, 1, 0.9)
-		line:SetPoint(side[1])
-		line:SetPoint(side[2])
-		if side[3] then
-			line:SetWidth(3)
-		else
-			line:SetHeight(3)
-		end
-	end
-	local label = overlay:CreateFontString(nil, "OVERLAY", "GameFontHighlightLarge")
-	label:SetPoint("BOTTOM", overlay, "TOP", 0, 6)
-	label:SetText("Litany Streak")
-	overlay:Hide()
-end
 
 local function startEditing()
 	stopRun()
 	editing = true
-	overlay:Show()
 	local function again()
 		sampleRun(again)
 	end
 	again()
+	-- Last, and only when needed: the box depends on the game's own Edit Mode
+	-- parts, and trouble there must not stop the counter from working
+	if not editBox then
+		editBox = ns.NewEditBox({ anchor = anchor, GetSize = getSize, SetSize = setSize, OnMoved = savePosition })
+		ns.editBox = editBox
+	end
+	editBox.Open()
 end
 
 local function stopEditing()
 	if not editing then
 		return
 	end
-	anchor:StopMovingOrSizing()
-	savePosition()
 	editing = false
-	overlay:Hide()
 	stopRun()
+	if editBox then
+		editBox.Close()
+	end
 end
 
 local function enterEditMode()
@@ -259,6 +251,7 @@ function handlers.ADDON_LOADED(name)
 	local db = LitanyStreakDB
 	db.best = tonumber(db.best) or 0
 	db.x, db.y = tonumber(db.x) or HOME_X, tonumber(db.y) or HOME_Y
+	db.size = math.min(math.max(tonumber(db.size) or 100, ns.MIN_SIZE), ns.MAX_SIZE)
 	ns.db = db
 end
 
@@ -279,7 +272,6 @@ function handlers.PLAYER_LOGIN()
 	place()
 	events:RegisterEvent("UI_SCALE_CHANGED")
 	events:RegisterEvent("DISPLAY_SIZE_CHANGED")
-	buildOverlay()
 	EventRegistry:RegisterCallback("EditMode.Enter", enterEditMode, ns)
 	EventRegistry:RegisterCallback("EditMode.Exit", exitEditMode, ns)
 
@@ -374,13 +366,12 @@ SlashCmdList.LITANYSTREAK = function(msg)
 			test()
 		end
 	elseif msg == "reset" then
-		ns.db.x, ns.db.y = HOME_X, HOME_Y
-		place()
-		Print("The counter is back in its first place.")
+		reset()
+		Print("The counter is back to its first place and size.")
 	elseif msg == "debug" then
 		debugCasts = not debugCasts
 		Print(debugCasts and "Listing every spell you cast. Type /litany debug again to stop." or "Stopped listing spells.")
 	else
-		Print("/litany shows your highest streak. /litany test plays a sample run. /litany reset moves the counter back. /litany debug lists the spells you cast. Open Edit Mode to move the counter.")
+		Print("/litany shows your highest streak. /litany test plays a sample run. /litany reset puts the counter back to its first place and size. /litany debug lists the spells you cast. Open Edit Mode to move or resize the counter.")
 	end
 end
