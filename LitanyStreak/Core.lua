@@ -6,6 +6,7 @@ local IDLE = 5 -- seconds without a heal before the counter fades
 local HOME_X, HOME_Y = 546, -446 -- default place, in design units from the screen's centre
 
 local anchor, counter, overlay
+local isPriest = false
 local enabled = false -- true while Litany of Light is taken; nothing shows otherwise
 local editModeOpen = false
 local editing, testing = false, false
@@ -259,6 +260,13 @@ function handlers.ADDON_LOADED(name)
 	db.best = tonumber(db.best) or 0
 	db.x, db.y = tonumber(db.x) or HOME_X, tonumber(db.y) or HOME_Y
 	ns.db = db
+end
+
+function handlers.PLAYER_LOGIN()
+	isPriest = select(2, UnitClass("player")) == "PRIEST"
+	if not isPriest then
+		return -- other classes get no frames and no events
+	end
 
 	anchor = CreateFrame("Frame", nil, UIParent)
 	anchor:SetSize(ns.COUNTER_WIDTH, ns.COUNTER_HEIGHT)
@@ -269,16 +277,8 @@ function handlers.ADDON_LOADED(name)
 	counter.frame:SetAllPoints()
 	ns.counter = counter
 	place()
-end
-
-function handlers.PLAYER_LOGIN()
-	place()
 	events:RegisterEvent("UI_SCALE_CHANGED")
 	events:RegisterEvent("DISPLAY_SIZE_CHANGED")
-	if select(2, UnitClass("player")) ~= "PRIEST" then
-		return
-	end
-
 	buildOverlay()
 	EventRegistry:RegisterCallback("EditMode.Enter", enterEditMode, ns)
 	EventRegistry:RegisterCallback("EditMode.Exit", exitEditMode, ns)
@@ -348,7 +348,9 @@ events:RegisterEvent("PLAYER_LOGIN")
 -- ---------------------------------------------------------------------------
 
 local function ready()
-	if not enabled then
+	if not isPriest then
+		Print("Off, because this character is not a Priest.")
+	elseif not enabled then
 		Print("Off, because the Litany of Light talent is not taken.")
 	end
 	return enabled
@@ -363,7 +365,9 @@ end
 SLASH_LITANYSTREAK1 = "/litany"
 SlashCmdList.LITANYSTREAK = function(msg)
 	msg = strtrim(msg or ""):lower()
-	if msg == "" then
+	if not isPriest then
+		ready() -- says why nothing happens
+	elseif msg == "" then
 		LitanyStreak_OnCompartmentClick()
 	elseif msg == "test" then
 		if ready() then
