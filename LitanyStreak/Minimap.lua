@@ -41,7 +41,28 @@ function ns.NewMinimapIcon(owner)
 		place()
 	end
 
+	local dragging = false
+
+	local function showTooltip()
+		if dragging then
+			return
+		end
+		GameTooltip:SetOwner(button, "ANCHOR_LEFT")
+		GameTooltip:SetText("Litany Streak", 1, 1, 1)
+		GameTooltip:AddLine("Left-click to show your highest streak")
+		GameTooltip:AddLine("Right-click to unlock or lock the counter")
+		GameTooltip:AddLine("Drag to move this icon")
+		GameTooltip:Show()
+	end
+
+	local function hideTooltip()
+		if GameTooltip:IsOwned(button) then -- it is shared with the whole game
+			GameTooltip:Hide()
+		end
+	end
+
 	local function letGo()
+		dragging = false
 		button:SetScript("OnUpdate", nil)
 	end
 
@@ -52,11 +73,18 @@ function ns.NewMinimapIcon(owner)
 			owner.OnLeftClick()
 		end
 	end)
+	button:SetScript("OnEnter", showTooltip)
+	button:SetScript("OnLeave", hideTooltip)
 	button:SetScript("OnDragStart", function()
+		dragging = true
+		hideTooltip()
 		button:SetScript("OnUpdate", follow)
 	end)
 	button:SetScript("OnDragStop", letGo)
-	button:SetScript("OnHide", letGo)
+	button:SetScript("OnHide", function()
+		letGo()
+		hideTooltip()
+	end)
 	place()
 	return button
 end

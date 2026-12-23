@@ -159,6 +159,15 @@ function C.start(saved)
 		if template then assert(C.templates[template], "unknown template " .. template)(f) end
 		return f
 	end
+	-- the one tooltip the whole game shares: setting its text starts it anew
+	GameTooltip = {
+		SetOwner = function(self, owner, anchor) assert(anchor); self.owner, self.lines, self.shown = owner, {}, false end,
+		SetText = function(self, text) self.lines = { text } end,
+		AddLine = function(self, text) self.lines[#self.lines + 1] = text end,
+		IsOwned = function(self, frame) return self.owner == frame end,
+		Show = function(self) assert(self.owner, "no owner"); self.shown = true end,
+		Hide = function(self) self.owner, self.shown = nil, false end,
+	}
 	-- the game's Edit Mode window: one selected element at a time
 	EditModeManagerFrame = { SelectSystem = function(self, system) self.selected = system end, ClearSelectedSystem = function(self) self.selected = nil end }
 	hooksecurefunc = function(t, name, hook) local was = t[name]; t[name] = function(...) was(...); hook(...) end end

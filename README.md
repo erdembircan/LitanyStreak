@@ -10,6 +10,8 @@ A comic-book combo counter for Holy Priests in World of Warcraft Forever, built 
 
 ## Minimap icon
 
+Hover over it to see what it can do.
+
 - Left-click opens or closes your highest streak.
 - Right-click unlocks the counter to move and resize it. Right-click again to lock it. It also locks itself when a fight starts.
 - Drag the icon to move it around the minimap. Its place is kept per character.
