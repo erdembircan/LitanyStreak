@@ -50,6 +50,8 @@ function M:SetFrameStrata(s) self.strata = s end
 function M:SetFrameLevel(l) self.level = l end
 function M:GetFrameLevel() return self.level end
 function M:CreateTexture(_, layer) local t = object("Texture", self); t.layer = layer or "ARTWORK"; return t end
+function M:CreateMaskTexture() return object("MaskTexture", self) end
+function M:AddMaskTexture(m) assert(m.kind == "MaskTexture"); self.mask = m end
 function M:CreateFontString(_, layer) local t = object("FontString", self); t.layer = layer or "ARTWORK"; return t end
 function M:SetTexture(f) self.file = f end
 function M:SetHighlightTexture(f) self.highlight = f end
@@ -103,7 +105,7 @@ local function strata(o) while o do if o.strata then return STRATA[o.strata] end
 function C.pictures()
 	local list = {}
 	for _, o in ipairs(all) do
-		if o.kind ~= "Frame" and o.kind ~= "Button" and o.layer ~= "HIGHLIGHT" and visible(o) and alpha(o) > 0 and (o.file or o.color or (o.text or "") ~= "") then
+		if o.kind ~= "Frame" and o.kind ~= "Button" and o.kind ~= "MaskTexture" and o.layer ~= "HIGHLIGHT" and visible(o) and alpha(o) > 0 and (o.file or o.color or (o.text or "") ~= "") then
 			local l, b, w, h = rect(o)
 			local k = 1440 / H
 			list[#list + 1] = { o = o, x = (l + w / 2) * k, y = (H - b - h / 2) * k, w = w * k, h = h * k, turn = -(o.turn or 0), alpha = alpha(o) * (o.vertex and o.vertex[4] or 1), k = effective(o) * k,
