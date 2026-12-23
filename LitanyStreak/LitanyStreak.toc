@@ -1,8 +1,9 @@
 ## Interface: 16001
 ## Title: Litany Streak
-## Notes: Comic-book combo counter for Holy Priests. Mix your heals to build a streak and beat your highest one.
+## Notes: Counts how many different heals you chain in a row with the Holy Priest talent Litany of Light, in bold comic-book style, and remembers your highest streak.
 ## Author: Erdem Bircan
 ## Version: @project-version@
+## X-Curse-Project-ID: 1898158
 ## SavedVariablesPerCharacter: LitanyStreakDB
 ## IconTexture: Interface\AddOns\LitanyStreak\Art\icon.tga
 ## AddonCompartmentFunc: LitanyStreak_OnCompartmentClick
