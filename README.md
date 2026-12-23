@@ -3,7 +3,7 @@
 A comic-book combo counter for Holy Priests in World of Warcraft Forever, built around the Litany of Light talent.
 
 - Each heal that differs from your last one adds 1 to the streak. The same heal twice breaks it. Ranks of one spell count as the same heal.
-- It is off, and shows nothing, unless Litany of Light is taken in your active talents.
+- It is off, and shows nothing, unless you are a Priest and Litany of Light is taken in your active talents.
 - It only works in combat. Each fight starts a new streak.
 - When a streak breaks, or combat ends, it is checked against your highest one. A new record is announced in your chat window, visible only to you. Records are kept per character.
 - The counter fades after 5 seconds without a heal and returns on the next one.

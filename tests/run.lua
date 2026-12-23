@@ -119,7 +119,11 @@ check(UISpecialFrames[1] == "LitanyStreakRecordFrame" and LitanyStreakRecordFram
 SlashCmdList.LITANYSTREAK("debug"); C.chat = {}; C.cast(FLASH9); C.cast(SMITE); C.cast({}); C.cast(999999)
 check(#C.chat == 4 and C.chat[1]:find("counts") and C.chat[2]:find("ignored") and C.chat[3]:find("hid"), "/litany debug")
 check(fresh("junk").db.best == 0 and fresh({ best = "x" }).db.best == 0, "damaged saved data starts clean")
-C.class = "MAGE"; ns = fresh(); C.fight(true); C.cast(FLASH); check(not ns.counter.frame:IsShown() and not C.callbacks["EditMode.Enter"], "does nothing on other classes"); C.class = "PRIEST"
+C.class = "MAGE"; ns = fresh(); C.fight(true); C.cast(FLASH); C.fire("SPELLS_CHANGED"); C.tick(4)
+check(not ns.counter and #C.pictures() == 0 and not C.callbacks["EditMode.Enter"], "other classes get no counter and no Edit Mode box")
+C.chat = {}; for _, msg in ipairs({ "", "test", "reset", "debug", "help" }) do SlashCmdList.LITANYSTREAK(msg) end; LitanyStreak_OnCompartmentClick(); C.tick(2)
+local why = 0; for _, line in ipairs(C.chat) do if line:find("not a Priest") then why = why + 1 end end
+check(why == 6 and #C.chat == 6 and #C.pictures() == 0, "on other classes every command only says why it is off"); C.class = "PRIEST"; C.fight(false)
 
 -- The talent switches everything on and off
 local function quiet(label)
