@@ -1,4 +1,6 @@
-<img src="curseforge/logo.png" alt="Litany Streak icon" width="128" height="128">
+<p align="center">
+  <img src="curseforge/logo.png" alt="Litany Streak icon" width="128" height="128">
+</p>
 
 # Litany Streak
 
