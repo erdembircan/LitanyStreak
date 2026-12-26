@@ -53,7 +53,9 @@ ln -s "$PWD/LitanyStreak" "/Applications/World of Warcraft/_forever_/Interface/A
 - `tools/export-art.mjs` rebuilds the textures, `Art.lua` and the CurseForge logo (`curseforge/logo.png`) from `tools/design.html`. It needs Playwright and ImageMagick.
 - The addon's icon is named only in `LitanyStreak/LitanyStreak.toc`, on the `IconTexture` line. The minimap icon reads it from there.
 
-GitHub runs the lint, the tests, the license check and a trial package on every push to `main` and every pull request.
+`tools/verify/verify.sh` runs the lint, the tests, the license check and a trial package, and records that this exact code passed. It needs Node 24 and, for the packager, a newer bash than macOS has (`brew install luajit luacheck bash`).
+
+No CI runs on pull requests. Claude runs the checks itself, and a hook (`.claude/hooks/pull-request-gate.sh`, with its rules in `tools/verify/gate.mjs`) keeps it from opening or merging a pull request, or pushing to `main`, until they have passed on that exact code. The hook covers Claude only: before merging by hand, run `tools/verify/verify.sh` yourself.
 
 ## Releasing
 
