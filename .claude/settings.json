@@ -4,5 +4,20 @@
       "Edit(/tests/acceptance/**)",
       "Edit(/.claude/settings*.json)"
     ]
+  },
+  "hooks": {
+    "PreToolUse": [
+      {
+        "matcher": "Bash|mcp__.*(create_pull_request|merge_pull_request|auto_merge)",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "${CLAUDE_PROJECT_DIR}/.claude/hooks/pull-request-gate.sh",
+            "args": [],
+            "timeout": 120
+          }
+        ]
+      }
+    ]
   }
 }
