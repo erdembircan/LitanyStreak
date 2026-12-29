@@ -31,7 +31,6 @@ Right-click the minimap icon, or open the game's Edit Mode. Drag the counter to 
 | `/litany` | Shows your highest streak (also in the addon menu by the minimap) |
 | `/litany test` | Plays a sample run out of combat; type it again to stop |
 | `/litany reset` | Puts the counter back to its first place and size |
-| `/litany debug` | Lists every spell you cast and whether it counts, and counts heals out of combat. Those streaks are never saved. Type it again to turn it off |
 
 The heals that count are listed in `LitanyStreak/Spells.lua`.
 
@@ -47,9 +46,10 @@ Link the inner folder into the game instead of copying it, then `/reload` after 
 ln -s "$PWD/LitanyStreak" "/Applications/World of Warcraft/_forever_/Interface/AddOns/LitanyStreak"
 ```
 
+- `/litany debug` lists every spell you cast and whether it counts, and counts heals out of combat. Those streaks are never saved. Type it again to turn it off. Only development copies have this command: CurseForge allows no debug commands, so the packager leaves the code between `--@do-not-package@` and `--@end-do-not-package@` out of the release.
 - `luacheck .` lints the code (`brew install luacheck`). Game functions the addon uses are listed in `.luacheckrc`; add new ones there.
 - `luajit tests/run.lua` runs the tests against a stand-in for the game client.
-- `luajit tests/acceptance/minimap.lua` runs the acceptance tests for the minimap icon the same way, `luajit tests/acceptance/icon.lua` those for the addon's own icon, and `luajit tests/acceptance/release.lua` those for the files a release is made from.
+- `luajit tests/acceptance/minimap.lua` runs the acceptance tests for the minimap icon the same way, `luajit tests/acceptance/icon.lua` those for the addon's own icon, `luajit tests/acceptance/release.lua` those for the files a release is made from, and `luajit tests/acceptance/debug.lua` those for leaving `/litany debug` out of it.
 - `tools/export-art.mjs` rebuilds the textures, `Art.lua` and the CurseForge logo (`curseforge/logo.png`) from `tools/design.html`. It needs Playwright and ImageMagick.
 - The addon's icon is named only in `LitanyStreak/LitanyStreak.toc`, on the `IconTexture` line. The minimap icon reads it from there.
 

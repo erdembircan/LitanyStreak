@@ -31,6 +31,7 @@ jobs:
           lua5.1 tests/acceptance/minimap.lua
           lua5.1 tests/acceptance/icon.lua
           lua5.1 tests/acceptance/release.lua
+          lua5.1 tests/acceptance/debug.lua
       # Two steps, because the packager skips GitHub when CurseForge fails
       - name: Publish on GitHub
         uses: BigWigsMods/packager@01e8631a69c69d7654c788d152630d5fed9e3812 # v2.7.0

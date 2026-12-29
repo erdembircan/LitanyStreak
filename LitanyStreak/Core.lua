@@ -10,7 +10,10 @@ local isPriest = false
 local enabled = false -- true while Litany of Light is taken; nothing shows otherwise
 local editModeOpen = false
 local editing, testing = false, false
+--@do-not-package@
+-- The packager leaves blocks like this one out of the release, because CurseForge allows no debug commands
 local debugging = false -- /litany debug: lists casts and counts out of combat too
+--@end-do-not-package@
 
 local function Print(msg)
 	DEFAULT_CHAT_FRAME:AddMessage(PREFIX .. msg)
@@ -243,8 +246,10 @@ local function checkTalent()
 		preload()
 		if InCombatLockdown() then
 			ns.Streak:EnterCombat() -- for example after reloading in a fight
+--@do-not-package@
 		elseif debugging then
 			ns.Streak:EnterCombat(true)
+--@end-do-not-package@
 		end
 		if editModeOpen then
 			startEditing()
@@ -337,9 +342,11 @@ end
 
 function handlers.PLAYER_REGEN_ENABLED()
 	ns.Streak:LeaveCombat()
+--@do-not-package@
 	if enabled and debugging then
 		ns.Streak:EnterCombat(true)
 	end
+--@end-do-not-package@
 end
 
 function handlers.PLAYER_LOGOUT()
@@ -354,6 +361,7 @@ end
 
 function handlers.UNIT_SPELLCAST_SUCCEEDED(_, _, spellID)
 	local heal = ns.HealName(spellID, sentTo)
+--@do-not-package@
 	if debugging then
 		if ns.IsHidden(spellID) then
 			Print("The game hid this spell.")
@@ -361,6 +369,7 @@ function handlers.UNIT_SPELLCAST_SUCCEEDED(_, _, spellID)
 			Print(("%s (%s): %s"):format(tostring(C_Spell.GetSpellName(spellID)), tostring(spellID), heal and "counts as a heal" or "ignored"))
 		end
 	end
+--@end-do-not-package@
 	if heal then
 		ns.Streak:Heal(heal)
 	end
@@ -405,6 +414,7 @@ SlashCmdList.LITANYSTREAK = function(msg)
 	elseif msg == "reset" then
 		reset()
 		Print("The counter is back to its first place and size.")
+--@do-not-package@
 	elseif msg == "debug" then
 		debugging = not debugging
 		if enabled and not InCombatLockdown() then
@@ -415,7 +425,12 @@ SlashCmdList.LITANYSTREAK = function(msg)
 			end
 		end
 		Print(debugging and "Debug on. Every spell you cast is listed, and heals count out of combat without being saved. /litany debug turns it off." or "Debug off.")
+--@end-do-not-package@
 	else
-		Print("/litany shows your highest streak. /litany test plays a sample run. /litany reset puts the counter back to its first place and size. /litany debug lists the spells you cast and counts heals out of combat. Right-click the minimap icon or open Edit Mode to move or resize the counter.")
+		local help = "/litany shows your highest streak. /litany test plays a sample run. /litany reset puts the counter back to its first place and size."
+--@do-not-package@
+		help = help .. " /litany debug lists the spells you cast and counts heals out of combat."
+--@end-do-not-package@
+		Print(help .. " Right-click the minimap icon or open Edit Mode to move or resize the counter.")
 	end
 end

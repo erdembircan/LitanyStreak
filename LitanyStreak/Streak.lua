@@ -1,6 +1,9 @@
 -- Streak rules. No drawing here.
---   * Only heals cast in combat count. Debug mode also counts them out of combat,
---     as practice: those streaks are never checked against the highest one.
+--   * Only heals cast in combat count.
+--@do-not-package@
+--     Debug mode also counts them out of combat, as practice: those streaks are
+--     never checked against the highest one.
+--@end-do-not-package@
 --   * The first heal starts at 0; each heal that differs from the last adds 1.
 --   * The same heal twice breaks the streak.
 --   * A broken streak, or one still alive when combat ends, is checked against
